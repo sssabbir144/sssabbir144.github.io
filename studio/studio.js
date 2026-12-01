@@ -4064,14 +4064,18 @@ async function initFirebase() {
       auth: authM.getAuth(app), db: fsM.getFirestore(app), storage: stM.getStorage(app),
       authM, fsM, stM, user: null
     };
-    authM.onAuthStateChanged(fb.auth, (u) => { onUser(u).catch(() => {}); });
+    authM.onAuthStateChanged(fb.auth, (u) => { onUser(u).catch(() => {}).then(() => hideBoot()); });
   } catch {
     fb = null;
+    hideBoot();
     gateStatus("Sign-in could not load — check your connection, then reload this page.");
   }
 }
 document.body.classList.add("gate-open");
 gateStatus("Loading sign-in…");
+let bootDone = false;
+function hideBoot() { if (bootDone) return; bootDone = true; const b = $("#bootSplash"); if (b) b.classList.add("boot-done"); }
+setTimeout(hideBoot, 8000); // safety: never trap anyone on the splash — fall through to the gate as before
 initFirebase();
 $("#googleGateBtn").addEventListener("click", async () => {
   if (!fb) { gateStatus("Sign-in is still loading — check your connection and try again in a moment."); return; }
