@@ -515,6 +515,17 @@ function ensureImage(assetId) {
   }).catch(() => {});
   return img;
 }
+const videoCache = {}; // assetId -> HTMLVideoElement (Media tool: video backgrounds)
+function ensureVideo(assetId) {
+  if (videoCache[assetId]) return videoCache[assetId];
+  const v = document.createElement("video");
+  v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto";
+  videoCache[assetId] = v;
+  const set = (blob) => { v.src = URL.createObjectURL(blob); v.addEventListener("loadeddata", () => drawStage(), { once: true }); };
+  if (memBlobs[assetId]) set(memBlobs[assetId]);
+  else idbGet("assets", assetId).then(rec => { if (rec && rec.blob) set(rec.blob); }).catch(() => {});
+  return v;
+}
 const dataImgCache = {};
 function ensureDataImage(url) {
   if (!dataImgCache[url]) {
@@ -531,7 +542,20 @@ function drawStage() {
   sctx.fillStyle = "#000"; sctx.fillRect(0, 0, 1280, 720);
   sctx.save();
   if (_cam.zoom !== 1 || _cam.x || _cam.y) { sctx.translate(640, 360); sctx.scale(_cam.zoom, _cam.zoom); sctx.translate(-640 - _cam.x, -360 - _cam.y); }
-  if (sc.bgAsset) {
+  if (sc.bgVideoAsset) {
+    const vid = ensureVideo(sc.bgVideoAsset);
+    if (vid && vid.readyState >= 2 && vid.videoWidth) {
+      const dur = vid.duration || 0;
+      const target = dur > 0 ? playT % dur : 0;
+      try {
+        if (playing) { if (vid.paused) vid.play().catch(() => {}); if (!vid.seeking && Math.abs(vid.currentTime - target) > 0.4) vid.currentTime = target; }
+        else { if (!vid.paused) vid.pause(); if (!vid.seeking && Math.abs(vid.currentTime - target) > 0.05) vid.currentTime = target; }
+      } catch { /* video not ready */ }
+      const s = Math.max(1280 / vid.videoWidth, 720 / vid.videoHeight);
+      sctx.drawImage(vid, (1280 - vid.videoWidth * s) / 2, (720 - vid.videoHeight * s) / 2, vid.videoWidth * s, vid.videoHeight * s);
+    } else if (sc.bg) paintBG(sctx, sc.bg);
+    else { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, 1280, 720); }
+  } else if (sc.bgAsset) {
     const bimg = ensureImage(sc.bgAsset);
     if (bimg && bimg.complete && bimg.naturalWidth) {
       const s = Math.max(1280 / bimg.naturalWidth, 720 / bimg.naturalHeight);
@@ -1422,6 +1446,7 @@ function stopPlayback() {
   playing = false; cancelAnimationFrame(rafId);
   $("#playBtn").textContent = "▶";
   if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; }
+  Object.values(videoCache).forEach(v => { try { v.pause(); } catch { } });
   stopAllClipAudio();
 }
 function playSceneVoice() {
@@ -1703,7 +1728,25 @@ function note(t) { return `<p class="panel-note">${t}</p>`; }
 let mediaTab = 0, mediaSeg = "single", mediaPackId = null;
 function comboPacks() { return libraryItems.filter(i => i.kind === "combo"); }
 function packViews(pid) { return libraryItems.filter(i => i.kind === "background" && i.packId === pid); }
-function singleLibs() { return libraryItems.filter(i => i.kind === "background" && !i.packId); }
+function singleLibs() { return libraryItems.filter(i => (i.kind === "background" || i.kind === "video") && !i.packId); }
+function videoDuration(blob) {
+  return new Promise(res => {
+    const v = document.createElement("video"); const url = URL.createObjectURL(blob);
+    v.preload = "metadata"; v.muted = true;
+    v.onloadedmetadata = () => { const d = v.duration; URL.revokeObjectURL(url); res(isFinite(d) && d > 0 ? Math.round(d * 10) / 10 : 0); };
+    v.onerror = () => { URL.revokeObjectURL(url); res(0); };
+    v.src = url;
+  });
+}
+async function addLibraryVideo(f) {
+  const assetId = nid("as"), libId = nid("lib");
+  await idbPut("assets", { id: assetId, blob: f, name: f.name, at: Date.now() });
+  const dur = await videoDuration(f);
+  const meta = { id: libId, kind: "video", name: (f.name || "Video").replace(/\.[^.]+$/, ""), pro: false, assetId, blob: f, dur, at: Date.now() };
+  await idbPut("library", meta);
+  await loadLibrary();
+  return meta;
+}
 async function addLibraryImage(f, kind, packId) {
   const assetId = nid("as"), libId = nid("lib");
   await idbPut("assets", { id: assetId, blob: f, name: f.name, at: Date.now() });
@@ -1734,7 +1777,7 @@ function propCard(v) {
 function libCard(it, action, label) {
   const url = it.blob ? URL.createObjectURL(it.blob) : "";
   return `<div class="mini-card clickable" data-lib="${action}|${it.id}">
-    ${url ? `<img class="lib-thumb" src="${url}" alt="">` : `<span class="mc-ico">🖼️</span>`}
+    ${url ? (it.kind === "video" ? `<video class="lib-thumb" src="${url}" muted playsinline preload="metadata"></video>` : `<img class="lib-thumb" src="${url}" alt="">`) : `<span class="mc-ico">${it.kind === "video" ? "🎬" : "🖼️"}</span>`}
     <span class="mc-name">${it.name}</span>
     ${it.pro ? `<span class="lock-tag">🔒 PRO</span>` : `<span class="mc-add">${label}</span>`}</div>`;
 }
@@ -1756,8 +1799,10 @@ function mediaPanel() {
     <button class="ml-seg-btn${mediaSeg === "combo" ? " active" : ""}" data-mseg="combo" type="button">▦ Combo Backgrounds<span>${packs.length} packs</span></button>
   </div>`;
   if (mediaSeg === "single") return head + seg + `
-    <label class="btn btn-accent panel-btn" style="display:block;text-align:center;cursor:pointer">＋ Upload Single Background
-      <input type="file" accept="image/*" id="mediaBgUpload" hidden></label>
+    <label class="btn btn-accent panel-btn" style="display:block;text-align:center;cursor:pointer">＋ Upload Background
+      <input type="file" accept="image/*,video/*" id="mediaBgUpload" hidden></label>
+    <label class="btn btn-panel panel-btn" style="display:block;text-align:center;cursor:pointer">🖼 Upload Custom Image
+      <input type="file" accept="image/*" data-upload hidden></label>
     <div class="ml-row"><span>Single Scenes (${singles})</span><button class="btn btn-panel ml-reload" id="mediaReload" type="button">⟳ Reload</button></div>
     <div class="card-grid">${BG_LIST.map(b =>
       `<div class="mini-card clickable" data-bg="${b[0]}"><span class="mc-ico">🏞️</span><span class="mc-name">${b[1]}</span><span class="mc-add">Set as scene background</span></div>`).join("")}
@@ -1767,7 +1812,7 @@ function mediaPanel() {
     if (p) { const views = packViews(p.id); return head + seg + `
     <button class="btn btn-panel panel-btn" id="mediaPackBack" type="button">← All Packs</button>
     <div class="ml-row"><span>${p.name} (${views.length} Views)</span><button class="btn btn-panel ml-reload" id="mediaReload" type="button">⟳ Reload</button></div>
-    <label class="btn btn-accent panel-btn" style="display:block;text-align:center;cursor:pointer">+ Add View to Folder
+    <label class="btn btn-accent panel-btn" style="display:block;text-align:center;cursor:pointer">+ Add Background Image
       <input type="file" accept="image/*" id="mediaAddView" hidden></label>
     <div class="card-grid">${views.map(i => libCard(i, "bg", "Set as background")).join("") || `<p class="panel-sub">No views in this pack yet.</p>`}</div>`; }
     mediaPackId = null;
@@ -1794,7 +1839,7 @@ function wireMedia() {
   $$("[data-mtab]", panel).forEach(b => b.addEventListener("click", () => { mediaTab = +b.dataset.mtab; selectTool("media"); }));
   $$("[data-mseg]", panel).forEach(b => b.addEventListener("click", () => { mediaSeg = b.dataset.mseg; mediaPackId = null; selectTool("media"); }));
   const rl = $("#mediaReload"); if (rl) rl.addEventListener("click", () => { selectTool("media"); setNote(mediaTab === 1 ? "Audio list reloaded." : "Backgrounds reloaded."); });
-  const up = $("#mediaBgUpload"); if (up) up.addEventListener("change", async () => { const f = up.files && up.files[0]; if (!f) return; await addLibraryImage(f, "background"); selectTool("media"); setNote(`"${(f.name || "Image").replace(/\.[^.]+$/, "")}" added to Single Scenes.`); });
+  const up = $("#mediaBgUpload"); if (up) up.addEventListener("change", async () => { const f = up.files && up.files[0]; if (!f) return; if ((f.type || "").startsWith("video/")) { await addLibraryVideo(f); selectTool("media"); setNote(`"${(f.name || "Video").replace(/\.[^.]+$/, "")}" added to Single Scenes as a video background.`); } else { await addLibraryImage(f, "background"); selectTool("media"); setNote(`"${(f.name || "Image").replace(/\.[^.]+$/, "")}" added to Single Scenes.`); } });
   const cp = $("#mediaComboUpload"); if (cp) cp.addEventListener("change", async () => { const files = Array.from(cp.files || []); if (!files.length) return; await createComboPack(files); selectTool("media"); setNote(`Combo pack added with ${files.length} view(s).`); });
   $$("[data-pack]", panel).forEach(c => c.addEventListener("click", () => { mediaPackId = c.dataset.pack; selectTool("media"); }));
   const bk = $("#mediaPackBack"); if (bk) bk.addEventListener("click", () => { mediaPackId = null; selectTool("media"); });
@@ -2037,7 +2082,7 @@ function wirePanel() {
   $$("[data-tpreview]", panel).forEach(b => b.addEventListener("click", () => previewTrack(b.dataset.tpreview)));
   $$("[data-tadd]", panel).forEach(b => b.addEventListener("click", () => addSceneAudio(b.dataset.tadd)));
   $$("[data-bg]", panel).forEach(c => c.addEventListener("click", () => {
-    scene().bg = c.dataset.bg; pushHistory(); drawStage();
+    scene().bg = c.dataset.bg; scene().bgAsset = null; scene().bgVideoAsset = null; pushHistory(); drawStage();
     setNote("Background set for this scene.");
   }));
   $$("[data-prop]", panel).forEach(c => c.addEventListener("click", () => {
@@ -2051,7 +2096,9 @@ function wirePanel() {
     if (!it) return;
     if (it.pro && !isPro()) { setNote(`“${it.name}” is a Pro asset — members unlock the full library.`); openPro(); return; }
     if (action === "bg") {
-      scene().bgAsset = it.assetId; pushHistory(); drawStage();
+      if (it.kind === "video") { scene().bgVideoAsset = it.assetId; scene().bgAsset = null; }
+      else { scene().bgAsset = it.assetId; scene().bgVideoAsset = null; }
+      pushHistory(); drawStage();
       setNote(`“${it.name}” is now this scene's background.`);
     } else {
       const rec = await idbGet("assets", it.assetId);
@@ -2116,6 +2163,12 @@ function wirePanel() {
 let libraryItems = [];
 async function loadLibrary() {
   try { libraryItems = await idbAll("library"); } catch { libraryItems = []; }
+  try {
+    const meta = libraryItems.map(i => ({ id: i.id, kind: i.kind, name: i.name, pro: !!i.pro, packId: i.packId || null, assetId: i.assetId || null, dur: i.dur || null }));
+    ssSetJ("SS_CACHED_ASSET_LIBRARY_V1", meta);
+    ssSetJ("SS_CACHED_BACKGROUND_LIBRARY_V1", meta.filter(i => i.kind === "background" && !i.packId));
+    ssSetJ("SS_CACHED_BACKGROUND_COMBOS_V1", meta.filter(i => i.kind === "combo").map(p => ({ ...p, views: meta.filter(v => v.packId === p.id).length })));
+  } catch { /* library caches are best-effort */ }
   userTracks = libraryItems.filter(i => i.kind === "audiotrack").map(i => ({ id: i.id, name: i.name, kind: i.akind || "BGM", dur: i.dur || 5, assetId: i.assetId, user: true }));
 }
 function blobToDataURL(blob) {
