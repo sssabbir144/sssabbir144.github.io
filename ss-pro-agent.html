@@ -122,7 +122,7 @@
     .stat b{display:block;font-size:17px}
     .stat span{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
     .carousel{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 0 4px}
-    .carousel figure{margin:0;flex:0 0 auto;scroll-snap-align:start;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-align:center}
+    .carousel figure{margin:0;flex:0 1 auto;max-width:92vw;scroll-snap-align:start;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-align:center}
     .carousel img{border-radius:10px;display:block}
     .carousel figcaption{color:var(--muted);font-size:13px;margin-top:10px}
     .store-sec{padding:26px 0 4px}
@@ -181,11 +181,11 @@
         <h2>Preview</h2>
         <div class="carousel">
           <figure>
-            <img src="assets/ss-pro-agent-icon.webp" alt="Ss Pro Agent app icon, large" width="220" height="220" loading="lazy">
+            <img src="assets/ss-pro-agent-icon.webp" alt="Ss Pro Agent app icon, large" width="220" height="220" style="max-width:100%;height:auto" loading="lazy">
             <figcaption>The Ss Pro Agent app icon</figcaption>
           </figure>
           <figure>
-            <img src="assets/ss-pro-agents.webp" alt="The six AI agent logos inside Ss Pro Agent" width="640" height="142" loading="lazy">
+            <img src="assets/ss-pro-agents.webp" alt="The six AI agent logos inside Ss Pro Agent" width="560" height="124" style="max-width:100%;height:auto" loading="lazy">
             <figcaption>Six AI agents in one app — Antigravity, Claude Code, OpenCode, Codex, Hermes and OpenClaw</figcaption>
           </figure>
         </div>
