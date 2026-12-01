@@ -134,9 +134,9 @@ input[type="color"] { background: var(--panel-2); border: 1px solid var(--line);
 .project-list li { background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
 .project-empty { color: var(--muted); }
 
-.editor-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 14px; }
+.editor-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 120; display: flex; overflow-y: auto; padding: 14px; }
 .editor-overlay[hidden] { display: none; }
-.editor-frame { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); width: min(1020px, 100%); overflow: hidden; }
+.editor-frame { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); width: min(1020px, 100%); overflow: hidden; margin: auto; }
 .editor-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .editor-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .editor-tools { display: flex; gap: 7px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }

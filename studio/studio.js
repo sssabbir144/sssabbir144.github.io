@@ -3024,6 +3024,7 @@ function csDraw() {
 }
 function csTalkStart() {
   if (csTalkT) return;
+  const tb = $("#csTalkTest"); if (tb) tb.textContent = "Talking\u2026 (tap Stop)";
   const seq = ["rest", "a", "e", "i", "o", "u", "m", "a", "o", "e"];
   let i = 0;
   csRig.jawMark = true;
@@ -3031,6 +3032,7 @@ function csTalkStart() {
 }
 function csTalkStop() {
   if (csTalkT) { clearInterval(csTalkT); csTalkT = null; }
+  const tb = $("#csTalkTest"); if (tb) tb.textContent = "Test Talk Animation";
   if (csRig) { csRig.viseme = "rest"; csRig.jaw = 0; }
   csDraw();
 }
