@@ -3311,7 +3311,7 @@ async function loadAdminPayments() {
       const no = document.createElement("button"); no.type = "button"; no.className = "btn btn-panel"; no.textContent = "Reject";
       no.addEventListener("click", async () => {
         no.disabled = true;
-        try { const { doc, updateDoc } = fb.fsM; await updateDoc(doc(fb.db, "payment_requests", d.id), { status: "rejected" }); loadAdminPayments(); }
+        try { const { doc, updateDoc } = fb.fsM; await updateDoc(doc(fb.db, "payment_requests", d.id), { status: "rejected", rejectedAt: Date.now() }); loadAdminPayments(); }
         catch { no.disabled = false; setNote("Reject failed — check the connection and Firestore rules."); }
       });
       row.appendChild(info); row.appendChild(ok); row.appendChild(no);
@@ -3321,6 +3321,38 @@ async function loadAdminPayments() {
 }
 const adminPayLoadBtn = $("#adminPayLoad");
 if (adminPayLoadBtn) adminPayLoadBtn.addEventListener("click", loadAdminPayments);
+
+async function loadAdminPayHistory() {
+  const list = $("#adminPayHistory"); if (!list || !fb || !fb.user) return;
+  list.innerHTML = "";
+  const note = document.createElement("p"); note.className = "panel-sub"; note.textContent = "Loading…"; list.appendChild(note);
+  try {
+    const { collection, getDocs } = fb.fsM;
+    const snap = await getDocs(collection(fb.db, "payment_requests"));
+    const rows = [];
+    snap.forEach(d => { const r = d.data(); if (r.status && r.status !== "pending") rows.push(r); });
+    const when = r => r.approvedAt || r.rejectedAt || (r.createdAt && typeof r.createdAt.toMillis === "function" ? r.createdAt.toMillis() : 0);
+    rows.sort((a, b) => when(b) - when(a));
+    list.innerHTML = "";
+    if (!rows.length) { note.textContent = "No payment history yet."; list.appendChild(note); return; }
+    for (const r of rows) {
+      const row = document.createElement("div"); row.className = "admin-pay-row";
+      const info = document.createElement("div"); info.className = "admin-pay-info";
+      const l1 = document.createElement("strong"); l1.textContent = r.plan || "Pro";
+      const badge = document.createElement("span"); badge.className = "dash-badge"; badge.style.marginLeft = "8px";
+      badge.textContent = r.status === "approved" ? "APPROVED" : "REJECTED";
+      l1.appendChild(badge);
+      const meta = [`${r.email || ""} · ${r.method || ""} · from ${r.sender || ""} · TrxID ${r.trx || ""}`];
+      const w = when(r); if (w) meta.push(fmtDate(w));
+      const l2 = document.createElement("span"); l2.textContent = meta.join(" · ");
+      info.appendChild(l1); info.appendChild(document.createElement("br")); info.appendChild(l2);
+      row.appendChild(info);
+      list.appendChild(row);
+    }
+  } catch { note.textContent = "Could not load history — check the connection and Firestore rules."; list.appendChild(note); }
+}
+const adminPayHistoryBtn = $("#adminPayHistoryLoad");
+if (adminPayHistoryBtn) adminPayHistoryBtn.addEventListener("click", loadAdminPayHistory);
 
 /* ---------------- Admin: users ---------------- */
 async function loadAdminUsers() {
