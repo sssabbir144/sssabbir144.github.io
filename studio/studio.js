@@ -311,9 +311,10 @@ const RIG_PARTS = [
   ["armR_upper", "Right Arm"], ["armR_fore", "Right Forearm"], ["armR_palm", "Right Palm"],
   ["torso", "Torso"], ["headbase", "Head"], ["eyeL", "Left Eye"], ["eyeR", "Right Eye"],
   ["browL", "Left Eyebrow"], ["browR", "Right Eyebrow"], ["lips", "Lips"], ["hair", "Hair"],
-  ["extra_glasses", "Glasses"], ["extra_cap", "Cap"], ["extra_beard", "Beard"], ["extra_star", "Star Badge"]
+  ["extra_glasses", "Glasses"], ["extra_cap", "Cap"], ["extra_beard", "Beard"], ["extra_star", "Star Badge"],
+  ["extra_umbrella", "Prop: Umbrella"]
 ];
-const RIG_DEFAULT_OFF = { browL: 1, browR: 1, extra_glasses: 1, extra_cap: 1, extra_beard: 1, extra_star: 1 };
+const RIG_DEFAULT_OFF = { browL: 1, browR: 1, extra_glasses: 1, extra_cap: 1, extra_beard: 1, extra_star: 1, extra_umbrella: 1 };
 const RIG_JOINTS = [["neck", "Neck (Head)"], ["pelvis", "Pelvis (Torso)"], ["lShoulder", "L Shoulder"], ["rShoulder", "R Shoulder"], ["lElbow", "L Elbow"], ["rElbow", "R Elbow"], ["lWrist", "L Wrist"], ["rWrist", "R Wrist"], ["lHip", "L Hip"], ["rHip", "R Hip"], ["lKnee", "L Knee"], ["rKnee", "R Knee"]];
 function defaultRig() {
   return {
@@ -497,6 +498,20 @@ function drawChar(ctx, o, ev) {
     }
   }
   ctx.restore(); // head group
+  if (on("extra_umbrella") && added.includes("extra_umbrella")) {
+    ctx.save();
+    ctx.strokeStyle = "#37474f"; ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(6, -214); ctx.lineTo(64, -24); ctx.stroke();
+    ctx.beginPath(); ctx.arc(64, -15, 9, Math.PI * 0.9, Math.PI * 1.95); ctx.stroke();
+    ctx.fillStyle = "#c62828"; ctx.strokeStyle = "#26221f"; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-92, -206);
+    ctx.quadraticCurveTo(6, -294, 104, -206);
+    for (let i = 0; i < 4; i++) { const x1 = 104 - i * 49; ctx.quadraticCurveTo(x1 - 24.5, -188, x1 - 49, -206); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -258); ctx.lineTo(6, -276); ctx.stroke();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -2204,7 +2219,7 @@ const PANELS = {
       ${[["walk", "Walk Stride"], ["run", "Fast Run"], ["wave", "Wave Hand"], ["jump", "Jump & Land"], ["dance", "Happy Dance"], ["sitting", "Sitting Pose"]].map(c => `<button class="btn btn-panel" data-cycle="${c[0]}" type="button">${c[1]}</button>`).join("")}
     </div>
     <p class="panel-sub" style="margin-top:10px"><strong>Studio cycles</strong></p>
-    ${[["run", "Run", "Athletic sprint cycle matching Studio"], ["idle", "Idle", ""], ["talk", "Talk", ""], ["eating", "Eating", "Standing bite & chew animation"], ["sitting", "Sitting", "Relaxed seated pose"], ["sit-talk", "Sit & Talk", "Talk naturally while seated"], ["sit-eat", "Sit & Eat", "Seated bite & chew animation"]].map(c => `
+    ${[["run", "Run", "Athletic sprint cycle matching Studio"], ["idle", "Idle", ""], ["talk", "Talk", ""], ["eating", "Eating", "Standing bite & chew animation"], ["sitting", "Sitting", "Relaxed seated pose"], ["sit-talk", "Sit & Talk", "Talk naturally while seated"], ["sit-eat", "Sit & Eat", "Seated bite & chew animation"], ["umbrella-walk", "Umbrella Walk", "1.48s cycle"], ["head-load", "Head Load", "1.68s cycle"], ["chop-wood", "Chop Wood", "1.15s cycle"], ["axe-chop", "Axe Chop", "1.24s cycle"], ["stand-sit", "Stand -> Sit", "0.78s one-shot"], ["drink-water", "Drink Water", "3.8s cycle"], ["give-cash", "Give Cash", "3.8s cycle"], ["receive", "Receive", "3.8s cycle"], ["sleep", "Sleep", "3.2s cycle"]].map(c => `
     <div class="mini-card" style="margin-bottom:9px"><span class="mc-name">${c[1]}</span>${c[2] ? `<span class="mc-meta">${c[2]}</span>` : ""}
       <button class="btn btn-panel panel-btn" data-cycle="${c[0]}" type="button">Apply Cycle</button></div>`).join("")}
     <button class="btn btn-panel panel-btn" id="ikFlipBtn" type="button">Flip Animation Joints Horizontally</button>
@@ -2607,14 +2622,23 @@ function wireIk() {
   if (sb2) sb2.addEventListener("click", () => sendIkCycleSprite());
 }
 const IK_CYCLES = {
-  walk: { label: "Walk Stride", period: 1.2, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 38 * s, leg: 38 * s, head: 3 * s, lean: 4, dy: -3 * Math.abs(s) }; } },
+  walk: { label: "Walk Stride", period: 1.48, loops: 2, steps: 8, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 38 * s, leg: 38 * s, head: 3 * s, lean: 4, dy: -3 * Math.abs(s) }; } },
+  "umbrella-walk": { label: "Umbrella Walk", period: 1.48, loops: 2, steps: 8, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 38 * s, leg: 38 * s, head: 3 * s, lean: 4, dy: -3 * Math.abs(s) }; } },
+  "head-load": { label: "Head Load", period: 1.68, loops: 2, steps: 8, fn: p => { const s = Math.sin(p * 6.2832); return { arm: -140 + 5 * s, leg: 22 * s, head: 0, lean: 2, dy: -2 * Math.abs(s) }; } },
+  "chop-wood": { label: "Chop Wood", period: 1.15, loops: 3, steps: 8, fn: p => { const s = Math.sin(p * 6.2832); return { arm: -30 - 45 * s, leg: 0, head: 6 * s, lean: 8 + 16 * s, dy: 0 }; } },
+  "axe-chop": { label: "Axe Chop", period: 1.24, loops: 3, steps: 8, fn: p => { const s = Math.sin(p * 6.2832); return { arm: -40 - 50 * s, leg: 0, head: 6 * s, lean: 10 + 18 * s, dy: 0 }; } },
+  "stand-sit": { label: "Stand -> Sit", period: 0.78, loops: 1, steps: 6, oneShot: true, fn: p => ({ arm: 10 * p, leg: 68 * p, head: 0, lean: 7 * p, dy: 26 * p }) },
+  "drink-water": { label: "Drink Water", period: 3.8, loops: 1, steps: 8, fn: p => { const s = Math.sin(p * 3.1416); return { arm: -95 * s, leg: 0, head: -8 * s, lean: 2 * s, dy: 0 }; } },
+  "give-cash": { label: "Give Cash", period: 3.8, loops: 1, steps: 8, fn: p => { const s = Math.sin(p * 3.1416); return { arm: -70 * s, leg: 0, head: 2 * s, lean: 4 * s, dy: 0 }; } },
+  receive: { label: "Receive", period: 3.8, loops: 1, steps: 8, fn: p => { const s = Math.sin(p * 3.1416); return { arm: -60 * s, leg: 0, head: 8 * s, lean: 5 * s, dy: 0 }; } },
+  sleep: { label: "Sleep", period: 3.2, loops: 1, steps: 4, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 4 * s, leg: 0, head: 10 * s, lean: 6, dy: 2 }; } },
   run: { label: "Fast Run", period: 0.7, loops: 3, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 58 * s, leg: 58 * s, head: 4 * s, lean: 14, dy: -5 * Math.abs(s) }; } },
   wave: { label: "Wave Hand", period: 1, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: -55 + 18 * s, leg: 0, head: 6 * s, lean: 2, dy: 0 }; } },
   jump: { label: "Jump & Land", period: 1.1, loops: 1, fn: p => { const s = Math.sin(p * 3.1416); return { arm: -40 * s, leg: -30 * s, head: 0, lean: 3, dy: -90 * s }; } },
   dance: { label: "Happy Dance", period: 1.6, loops: 2, fn: p => { const s = Math.sin(p * 6.2832), c = Math.cos(p * 6.2832); return { arm: 30 * c, leg: 12 * s, head: 8 * c, lean: 10 * s, dy: -8 * Math.abs(s) }; } },
   sitting: { label: "Sitting Pose", period: 1.5, loops: 1, fn: () => ({ arm: 10, leg: 68, head: 0, lean: 7, dy: 26 }) },
   idle: { label: "Idle", period: 2.4, loops: 1, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 3 * s, leg: 0, head: 2 * s, lean: 1, dy: -1.5 * s }; } },
-  talk: { label: "Talk", period: 1, loops: 3, fn: p => { const s = Math.sin(p * 6.2832), c = Math.cos(p * 12.566); return { arm: 12 * s, leg: 0, head: 4 * c, lean: 2, dy: 0 }; } },
+  talk: { label: "Talk", period: 3.4, loops: 1, steps: 10, fn: p => { const s = Math.sin(p * 18.85), c = Math.cos(p * 31.416); return { arm: 10 * s, leg: 0, head: 4 * c, lean: 2, dy: 0 }; } },
   eating: { label: "Eating", period: 1.4, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 35 + 10 * s, leg: 0, head: 10 + 6 * s, lean: 5, dy: 0 }; } },
   "sit-talk": { label: "Sit & Talk", period: 1.2, loops: 2, fn: p => { const s = Math.sin(p * 6.2832), c = Math.cos(p * 12.566); return { arm: 14 * s + 8, leg: 68, head: 5 * c, lean: 7, dy: 26 }; } },
   "sit-eat": { label: "Sit & Eat", period: 1.4, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 35 + 10 * s, leg: 68, head: 10 + 6 * s, lean: 8, dy: 26 }; } }
@@ -2626,12 +2650,27 @@ function applyIkCycle(id) {
   const o = selObj();
   if (!o || o.type !== "char") { setNote("Select a character on the canvas first — IK cycles pose characters."); return; }
   ikLastCycle = id;
-  const start = Math.round(playT * 20) / 20, total = cy.period * cy.loops, steps = Math.max(2, Math.round(total / (cy.period / 8)));
+  try {
+    const OVERRIDE_IDS = { walk: "walking", run: "run", talk: "talking", sitting: "sitting", "sit-talk": "sit-talk", "sit-eat": "sit-eat", eating: "eating", sleep: "sleeping", "umbrella-walk": "umbrella-walk" };
+    const ov = ssGetJ("SS_ADVANCE_ANIM_OVERRIDES_V2", {}) || {};
+    const key = o.id || o.name;
+    ov[key] = ov[key] || {};
+    ov[key][OVERRIDE_IDS[id] || id] = { period: cy.period, steps: cy.steps || 8, at: Date.now() };
+    ssSetJ("SS_ADVANCE_ANIM_OVERRIDES_V2", ov);
+  } catch { }
+  if (id === "umbrella-walk" && o.params && o.params.rig) {
+    const R = o.params.rig;
+    R.added = R.added || [];
+    if (!R.added.includes("extra_umbrella")) R.added.push("extra_umbrella");
+    const L = (R.layers || []).find(l => l.id === "extra_umbrella");
+    if (L) { L.visible = true; L.deleted = false; }
+  }
+  const start = Math.round(playT * 20) / 20, total = cy.period * cy.loops, steps = Math.max(2, Math.round(total / (cy.period / (cy.steps || 8))));
   const base = evalAt(o, playT);
   o.keys = (o.keys || []).filter(k => k.t < start - 0.001 || k.t > start + total + 0.001);
   for (let i = 0; i <= steps; i++) {
     const t = start + (total * i) / steps;
-    const pose = cy.fn(((t - start) / cy.period) % 1);
+    const pose = cy.fn(cy.oneShot ? Math.min(1, (t - start) / cy.period) : ((t - start) / cy.period) % 1);
     o.keys.push({ t: Math.round(t * 100) / 100, x: base.x, y: Math.round(base.y + (pose.dy || 0)), scale: base.scale, rot: base.rot, op: base.op, pose: { arm: Math.round(pose.arm), leg: Math.round(pose.leg), head: Math.round(pose.head), lean: Math.round(pose.lean) } });
   }
   o.keys.sort((a, b) => a.t - b.t);
