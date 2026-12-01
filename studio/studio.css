@@ -618,3 +618,20 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .stage-area { background: #101010; }
 .timeline { background: var(--panel); }
 .tl-btn { border-radius: 999px; }
+
+/* Studio-inner 2 — tool panels in the Ss Pro design language (style only: titles, cards, pills, inputs, toggles) */
+.tool-panel { padding: 16px; }
+.tool-panel h4 { font-size: 17px; }
+.tool-panel h4::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 9px; vertical-align: 2px; }
+.tool-panel .btn { border-radius: 999px; }
+.panel-btn { border-radius: 999px; }
+.mini-card { border-radius: 14px; }
+.card-grid { gap: 10px; }
+.field input, .field select { border-radius: 12px; }
+.field input:focus, .field select:focus { border-color: var(--accent); outline: none; }
+.tool-panel input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; vertical-align: -3px; }
+.pro-tag, .lock-tag { border-radius: 999px; }
+.ml-tabs { border-radius: 999px; }
+.ml-tab { border-radius: 999px; }
+.ml-tab.active { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.ml-seg-btn { border-radius: 14px; }
