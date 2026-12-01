@@ -2925,6 +2925,18 @@ async function runFrames({ fps, k, wm, onStart, onScene, onFrame, onFinish }) {
       for (let f = 0; f < frames; f++) {
         if (exportCancel) { ok = false; break; }
         playT = f / fps;
+        const bgVid = project.scenes[i].bgVideoAsset ? ensureVideo(project.scenes[i].bgVideoAsset) : null;
+        if (bgVid && bgVid.duration > 0) {
+          const target = playT % bgVid.duration;
+          if (Math.abs(bgVid.currentTime - target) > 0.03) {
+            await new Promise(res => {
+              const to = setTimeout(res, 300);
+              const h = () => { bgVid.removeEventListener("seeked", h); clearTimeout(to); res(); };
+              bgVid.addEventListener("seeked", h);
+              try { bgVid.currentTime = target; } catch { clearTimeout(to); res(); }
+            });
+          }
+        }
         sctx.setTransform(k, 0, 0, k, 0, 0);
         drawStage();
         if (wm) drawWatermark();
