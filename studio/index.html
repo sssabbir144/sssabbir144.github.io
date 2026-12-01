@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=33">
+<link rel="stylesheet" href="studio.css?v=34">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -39,6 +39,33 @@
       Continue with Google
     </button>
     <p class="login-status" id="gateStatus" aria-live="polite"></p>
+  </div>
+</div>
+<button type="button" class="alt-signin-toggle" id="altSigninToggle">Sign in with Email or Phone</button>
+<div class="alt-signin-panel" id="altSigninPanel" hidden>
+  <div class="alt-signin-card">
+    <div class="alt-signin-head"><h3>More sign-in options</h3><button type="button" class="alt-signin-close" id="altSigninClose" aria-label="Close">✕</button></div>
+    <p class="alt-signin-note">Google is the fastest way in. You can also sign in with your email or your phone number.</p>
+    <form id="emailGateForm" class="gate-form">
+      <input type="email" id="gateEmail" placeholder="Email address" aria-label="Email address" autocomplete="email">
+      <input type="password" id="gatePassword" placeholder="Password" aria-label="Password" autocomplete="current-password">
+      <div class="gate-form-row">
+        <button class="btn btn-accent" id="emailSignInBtn" type="submit">Sign in with Email</button>
+        <button class="btn btn-panel" id="emailCreateBtn" type="button">Create account</button>
+      </div>
+    </form>
+    <div class="gate-divider"><span>or</span></div>
+    <form id="phoneGateForm" class="gate-form">
+      <input type="tel" id="gatePhone" placeholder="Phone number (+880…)" aria-label="Phone number" autocomplete="tel">
+      <div class="gate-form-row">
+        <button class="btn btn-panel" id="phoneSendBtn" type="submit">Send code by SMS</button>
+      </div>
+      <input type="text" id="gatePhoneCode" placeholder="SMS code" aria-label="SMS code" inputmode="numeric" hidden>
+      <div class="gate-form-row" id="phoneConfirmRow" hidden>
+        <button class="btn btn-accent" id="phoneConfirmBtn" type="button">Verify &amp; Sign in</button>
+      </div>
+      <div id="recaptchaBox"></div>
+    </form>
   </div>
 </div>
 
@@ -117,6 +144,7 @@
           <button class="btn btn-accent" id="newProjBtn" type="button">+ New Project</button>
         </div>
       </div>
+      <div class="dash-sync-row"><button type="button" class="dash-sync" id="dashSyncStatus">● Auto-saved</button></div>
       <div id="projList"></div>
     </div>
 
@@ -167,7 +195,7 @@
       <div class="app-topbar">
         <div class="app-brand"><span class="app-logo">Ss</span><span class="app-name">Ss Animation</span></div>
         <input class="project-name" id="projectName" type="text" value="Untitled Project" aria-label="Project name">
-        <span class="autosave-badge" id="autosaveBadge">● Auto-saved</span>
+        <button type="button" class="autosave-badge" id="autosaveBadge" title="Sync now">● Auto-saved</button>
         <div class="app-actions">
           <button class="btn btn-getpro" id="getProBtn" type="button">✦ Get Pro</button>
           <button class="btn btn-panel" id="saveProjectBtn" type="button">Save</button>
@@ -259,7 +287,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.0.13</div>
+    <div class="app-version" aria-hidden="true">v1.1.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -487,6 +515,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=48"></script>
+<script src="studio.js?v=49"></script>
 </body>
 </html>

@@ -81,11 +81,70 @@ const ANIMAL_LIST = [["🐶", "Dog", 0], ["🐱", "Cat", 0], ["🐦", "Bird", 0]
 
 /* ---------------- Project state ---------------- */
 function freshScene(name) { return { id: nid("sc"), name, duration: 5, bg: null, objects: [], voiceAssetId: null, audio: [] }; }
-function freshProject() { return { name: "Untitled Project", scenes: [freshScene("Scene 1")] }; }
+function freshProject() { return { name: "Untitled Project", isEasyMode: true, scenes: [freshScene("Scene 1")] }; }
 let project = freshProject();
 let savedName = null; // name the current project was last saved under (rename migration)
 let curScene = 0, selId = null, playT = 0;
 const scene = () => project.scenes[curScene];
+/* ---------------- REA foundation: app state (spec-shaped keys, our SS_ prefix) ---------------- */
+const SS_KEYS = {
+  page: "SS_CURRENT_PAGE", view: "SS_MAIN_VIEW", projList: "SS_ANIMATION_PROJECTS_LIST_V1",
+  activeProj: "SS_ANIMATION_ACTIVE_PROJECT_ID_V1", openedProj: "SS_STUDIO_OPENED_PROJECT_ID",
+  profile: "SS_ANIMATION_USER_PROFILE_V1", navState: "SS_WORKSPACE_NAV_STATE_V1",
+  easyMode: "SS_STUDIO_EASY_MODE", gateMode: "SS_PRO_GATE_MODE", payPending: "SS_PAYMENT_PENDING_V1"
+};
+const ssGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const ssSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } };
+const ssGetJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+const ssSetJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
+const TOOL_VIEW_IDS = { character: "character_studio", assets: "asset_library", ik: "anim_ik" };
+const proGateMode = () => (ssGet(SS_KEYS.gateMode) === "spec" ? "spec" : "current");
+function projectIdFor(name, list) {
+  const l = list || ssGetJ(SS_KEYS.projList, []);
+  const hit = l.find(e => e.name === name);
+  if (hit && hit.id) return hit.id;
+  let h = 0; const s = String(name || "");
+  for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+  return "p_" + h.toString(36);
+}
+async function syncProjectListIndex() {
+  try {
+    const all = await idbAll("projects");
+    const prev = ssGetJ(SS_KEYS.projList, []);
+    const entries = all.map(rec => {
+      const dur = (rec.scenes || []).reduce((a, s) => a + (s.duration || 0), 0);
+      return { id: projectIdFor(rec.name, prev), name: rec.name, updatedAt: rec.savedAt || Date.now(), isEasyMode: rec.isEasyMode !== false, duration: Math.round(dur * 10) / 10, thumbnail: rec.thumb || "" };
+    }).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    ssSetJ(SS_KEYS.projList, entries);
+    return entries;
+  } catch { return ssGetJ(SS_KEYS.projList, []); }
+}
+function markActiveProject(name) {
+  if (!name) return;
+  const id = projectIdFor(name);
+  ssSet(SS_KEYS.activeProj, id); ssSet(SS_KEYS.openedProj, id);
+}
+/* Two-tier auto-save sync state: Tier A local (IndexedDB) + Tier B cloud (Firestore) */
+let syncState = "saved", cloudFlushT = null;
+function setSyncState(st) {
+  syncState = st;
+  const txt = { pending: "\u25CF Unsaved changes \u2014 auto-saving soon \u00B7 Sync now", saving: "\u25CF Saving\u2026", saved: "\u25CF All changes saved", local: "\u25CF Saved on this device" }[st] || "\u25CF Auto-saved";
+  const ab = $("#autosaveBadge"); if (ab) ab.textContent = txt;
+  const ds = $("#dashSyncStatus"); if (ds) ds.textContent = txt;
+}
+function scheduleCloudFlush() {
+  if (cloudFlushT) return;
+  cloudFlushT = setTimeout(async () => { cloudFlushT = null; const ok = await cloudBackupProject(true); if (ok) setSyncState("saved"); }, 15500);
+}
+async function syncNow() {
+  setSyncState("saving");
+  try { await autoSave(); } catch { }
+  const ok = await cloudBackupProject(true);
+  setSyncState(ok ? "saved" : (fb && fb.user ? "pending" : "local"));
+  if (!ok && fb && fb.user) scheduleCloudFlush();
+}
+async function flushAutoSave() { if (autoT) { clearTimeout(autoT); autoT = null; try { await autoSave(); } catch { } } }
+let sessionRestored = false;
 const selObj = () => scene().objects.find(o => o.id === selId) || null;
 
 /* ---------------- Keyframe easing + motion path (P3) ---------------- */
@@ -790,23 +849,27 @@ function pushHistory() {
   history.push(JSON.stringify(project));
   if (history.length > 60) history.shift();
   hIdx = history.length - 1;
-  if (!restoring) { clearTimeout(autoT); autoT = setTimeout(autoSave, 1200); }
+  if (!restoring) { clearTimeout(autoT); autoT = setTimeout(autoSave, 600); setSyncState("pending"); }
 }
 async function autoSave() {
-  const ab = $("#autosaveBadge"); if (ab) ab.textContent = "● Saving…";
+  setSyncState("saving");
   try {
     project.name = $("#projectName").value.trim() || "Untitled Project";
     const all = await idbAll("projects");
-    if (!all.some(p => p.name === project.name) && !isPro() && all.length >= 2) return; // Free limit: no silent 3rd project
+    if (!all.some(p => p.name === project.name) && !isPro() && all.length >= 2) { setSyncState("local"); return; } // Free limit: no silent 3rd project
     const prevRec = all.find(p => p.name === project.name);
-    await idbPut("projects", { ...JSON.parse(JSON.stringify(project)), savedAt: Date.now(), thumb: captureThumb() || (prevRec && prevRec.thumb) || null });
+    await idbPut("projects", { ...JSON.parse(JSON.stringify(project)), savedAt: Date.now(), thumb: captureThumb() || (prevRec && prevRec.thumb) || null, isEasyMode: project.isEasyMode !== false });
     if (savedName && savedName !== project.name) { try { await idbDel("projects", savedName); } catch { /* old copy lingers */ } cloudDeleteProject(savedName); }
     savedName = project.name;
     localStorage.setItem("ssanim_last", project.name);
-    cloudBackupProject(false);
+    markActiveProject(project.name);
+    syncProjectListIndex();
     renderDashboard($("#projSearch") ? $("#projSearch").value : "");
-    if (ab) ab.textContent = "● Auto-saved";
-  } catch { if (ab) ab.textContent = "● Auto-saved"; /* storage unavailable — manual save still offered */ }
+    const clouded = await cloudBackupProject(false);
+    if (clouded) setSyncState("saved");
+    else if (fb && fb.user && cloudOk) { setSyncState("pending"); scheduleCloudFlush(); }
+    else setSyncState("local");
+  } catch { setSyncState("local"); /* storage unavailable \u2014 manual save still offered */ }
 }
 function restoreHistory(json) {
   restoring = true;
@@ -1441,6 +1504,9 @@ async function saveProject() {
   savedName = project.name;
   localStorage.setItem("ssanim_last", project.name);
   const cloud = await cloudBackupProject(true);
+  markActiveProject(project.name);
+  syncProjectListIndex();
+  setSyncState(cloud ? "saved" : (fb && fb.user ? "pending" : "local"));
   setNote(`Project “${project.name}” saved in this browser.${cloud ? " Cloud backup updated." : ""}`);
   renderDashboard("");
 }
@@ -1457,6 +1523,7 @@ async function loadProject(name) {
   if (!rec) return false;
   project = rec; delete project.savedAt; delete project.thumb;
   savedName = name;
+  markActiveProject(name);
   curScene = 0; selId = null; playT = 0;
   Object.keys(imgCache).forEach(k => delete imgCache[k]);
   $("#projectName").value = project.name;
@@ -1486,6 +1553,14 @@ const rail = $("#toolRail"), panel = $("#toolPanel");
 /* View system (owner's order, 2026-11-05): after login there are exactly two faces —
    Dashboard view and Editor view; the marketing sections live only in the logged-out home view. */
 function setView(v) {
+  try {
+    if (v === "editor" && proGateMode() === "spec" && !isPro() && !(fb && fb.user && fb.user.email === OWNER_EMAIL)) {
+      v = "dash";
+      setNote("Upgrade your plan to access the Studio.");
+    }
+  } catch { /* plan state not ready yet \u2014 allow the view */ }
+  ssSet(SS_KEYS.page, v === "home" ? "login" : (v === "dash" ? "profile" : "studio"));
+  ssSetJ(SS_KEYS.navState, { view: v, at: Date.now() });
   document.body.classList.remove("view-home", "view-dash", "view-editor");
   document.body.classList.add("view-" + v);
   window.scrollTo({ top: 0 });
@@ -2178,6 +2253,7 @@ function wireFx() {
   });
 }
 function selectTool(id) {
+  ssSet(SS_KEYS.view, TOOL_VIEW_IDS[id] || id);
   if (id === "eraser") { showEraserPanel(); return; }
   parkEraser();
   if (id === "cinema") { openModal("#cinemaModal"); return; }
@@ -2528,6 +2604,7 @@ $("#paySubmitBtn").addEventListener("click", async () => {
   const subs = JSON.parse(localStorage.getItem("ssanim_pay_subs") || "[]");
   subs.push({ plan: payPlan, method: payMethod, sender, trx, at: new Date().toISOString() });
   localStorage.setItem("ssanim_pay_subs", JSON.stringify(subs));
+  ssSetJ(SS_KEYS.payPending, { at: Date.now(), plan: payPlan });
   let cloudSent = false;
   if (fb && fb.user && cloudOk) {
     try {
@@ -2539,6 +2616,7 @@ $("#paySubmitBtn").addEventListener("click", async () => {
       cloudSent = true;
     } catch { cloudSent = false; }
   }
+  try { applyPlan(userPlan); } catch { }
   $("#payNote").textContent = cloudSent
     ? "Received — thank you! We verify payments by hand and activate Pro within a few minutes to 24 hours."
     : "Received on this device — thank you! The cloud copy could not be saved just now, so please also send your Transaction ID on WhatsApp (link on the dashboard) so we can verify and activate Pro within a few minutes to 24 hours.";
@@ -2935,12 +3013,17 @@ const isPro = () => userPlan === "pro";
 function gateStatus(t) { const el = $("#gateStatus"); if (el) el.textContent = t || ""; }
 function dismissGate() {
   const g = $("#loginGate");
+  const at = $("#altSigninToggle"), ap = $("#altSigninPanel");
+  if (at) at.style.display = "none";
+  if (ap) ap.hidden = true;
   g.classList.add("hide");
   document.body.classList.remove("gate-open");
   setTimeout(() => { g.style.display = "none"; }, 480);
 }
 function showGate() {
   const g = $("#loginGate");
+  const at = $("#altSigninToggle");
+  if (at) at.style.display = "";
   g.style.display = "";
   document.body.classList.add("gate-open");
   requestAnimationFrame(() => g.classList.remove("hide"));
@@ -2956,8 +3039,11 @@ function applyPlan(plan) {
     return;
   }
   b.classList.remove("admin");
-  b.textContent = isPro() ? "PRO MEMBER" : "FREE USER";
+  if (isPro()) ssSet(SS_KEYS.payPending, null);
+  const pending = !isPro() && !!ssGet(SS_KEYS.payPending);
+  b.textContent = isPro() ? "PRO USER" : (pending ? "PENDING APPROVAL" : "FREE USER");
   b.classList.toggle("pro", isPro());
+  if (fb && fb.user) ssSetJ(SS_KEYS.profile, { name: fb.user.displayName || "", email: fb.user.email || "", photo: fb.user.photoURL || "", plan: userPlan, updatedAt: Date.now() });
 }
 function personalize(user) {
   $("#dashAvatar").src = user.photoURL || "logo-badge.svg?v=1";
@@ -2973,8 +3059,9 @@ function personalize(user) {
   if (me) me.textContent = user.email || "";
 }
 async function onUser(user) {
-  if (!user) { if (fb) fb.user = null; setView("home"); gateStatus(""); showGate(); return; }
+  if (!user) { if (fb) fb.user = null; ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(""); showGate(); return; }
   fb.user = user;
+  const wantPage = ssGet(SS_KEYS.page), wantProj = ssGet(SS_KEYS.openedProj);
   dismissGate();
   personalize(user);
   setView("dash");
@@ -2996,6 +3083,16 @@ async function onUser(user) {
     ? `Welcome, ${user.displayName || "creator"}! You are signed in — projects save in this browser and back up to your cloud.`
     : `Welcome, ${user.displayName || "creator"}! You are signed in — projects save in this browser.`);
   renderDashboard($("#projSearch") ? $("#projSearch").value : "");
+  flushAutoSave();
+  if (!sessionRestored) {
+    sessionRestored = true;
+    if (wantPage === "studio" && wantProj) {
+      syncProjectListIndex().then(entries => {
+        const ent = entries.find(e => e.id === wantProj);
+        if (ent) loadProject(ent.name).then(ok => { if (ok) setView("editor"); });
+      });
+    }
+  }
 }
 async function initFirebase() {
   try {
@@ -3037,6 +3134,72 @@ $("#googleGateBtn").addEventListener("click", async () => {
     }
   }
 });
+/* Sync-now buttons (editor autosave badge + dashboard sync line) */
+[["#autosaveBadge"], ["#dashSyncStatus"]].forEach(([sel]) => { const el = $(sel); if (el) el.addEventListener("click", () => { syncNow().catch(() => {}); }); });
+/* Additional sign-in methods (spec \u00A72: Email/Password + Phone exist as SDK paths; Google stays primary) */
+function authErrText(e, kind) {
+  const code = (e && e.code) || "";
+  if (code === "auth/operation-not-allowed") return "That sign-in method is not switched on yet \u2014 please continue with Google for now.";
+  if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(code)) return "Email or password did not match \u2014 check and try again, or create an account.";
+  if (code === "auth/email-already-in-use") return "That email already has an account \u2014 sign in instead.";
+  if (code === "auth/weak-password") return "Password is too weak \u2014 use at least 6 characters.";
+  if (code === "auth/invalid-email") return "That email address does not look right.";
+  if (code === "auth/invalid-phone-number") return "That phone number does not look complete \u2014 include the country code (e.g. +880\u2026).";
+  if (code === "auth/too-many-requests") return "Too many attempts \u2014 please wait a little and try again.";
+  if (code === "auth/captcha-check-failed") return "The human check did not pass \u2014 please try again.";
+  return kind === "phone" ? "The SMS code could not be sent \u2014 please try again." : "Sign-in did not complete \u2014 please try again.";
+}
+let phoneConfirm = null;
+const emailForm = $("#emailGateForm");
+if (emailForm) emailForm.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (!fb) { gateStatus("Sign-in is still loading \u2014 try again in a moment."); return; }
+  const em = $("#gateEmail").value.trim(), pw = $("#gatePassword").value;
+  if (!em || !pw) { gateStatus("Enter your email and password."); return; }
+  gateStatus("Signing in\u2026");
+  try { await fb.authM.signInWithEmailAndPassword(fb.auth, em, pw); gateStatus(""); }
+  catch (e) { gateStatus(authErrText(e, "email")); }
+});
+const emailCreateBtn = $("#emailCreateBtn");
+if (emailCreateBtn) emailCreateBtn.addEventListener("click", async () => {
+  if (!fb) { gateStatus("Sign-in is still loading \u2014 try again in a moment."); return; }
+  const em = $("#gateEmail").value.trim(), pw = $("#gatePassword").value;
+  if (!em || !pw) { gateStatus("Enter an email and a password (6+ characters) to create your account."); return; }
+  gateStatus("Creating your account\u2026");
+  try { await fb.authM.createUserWithEmailAndPassword(fb.auth, em, pw); gateStatus(""); }
+  catch (e) { gateStatus(authErrText(e, "email")); }
+});
+const phoneForm = $("#phoneGateForm");
+if (phoneForm) phoneForm.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (!fb) { gateStatus("Sign-in is still loading \u2014 try again in a moment."); return; }
+  const num = $("#gatePhone").value.trim();
+  if (!num) { gateStatus("Enter your phone number with the country code."); return; }
+  gateStatus("Sending SMS code\u2026");
+  try {
+    if (!window._ssRecaptcha) window._ssRecaptcha = new fb.authM.RecaptchaVerifier(fb.auth, "recaptchaBox", { size: "invisible" });
+    phoneConfirm = await fb.authM.signInWithPhoneNumber(fb.auth, num, window._ssRecaptcha);
+    const ci = $("#gatePhoneCode"); if (ci) ci.hidden = false;
+    const cr = $("#phoneConfirmRow"); if (cr) cr.hidden = false;
+    gateStatus("Code sent \u2014 enter the SMS code to finish signing in.");
+  } catch (e) { gateStatus(authErrText(e, "phone")); }
+});
+const phoneConfirmBtn = $("#phoneConfirmBtn");
+if (phoneConfirmBtn) phoneConfirmBtn.addEventListener("click", async () => {
+  const code = $("#gatePhoneCode") ? $("#gatePhoneCode").value.trim() : "";
+  if (!phoneConfirm || !code) { gateStatus("Enter the SMS code first."); return; }
+  gateStatus("Verifying\u2026");
+  try { await phoneConfirm.confirm(code); gateStatus(""); }
+  catch { gateStatus("That code did not match \u2014 check the SMS and try again."); }
+});
+const altToggle = $("#altSigninToggle"), altPanel = $("#altSigninPanel");
+if (altToggle && altPanel) altToggle.addEventListener("click", () => {
+  altPanel.hidden = !altPanel.hidden;
+  altToggle.textContent = altPanel.hidden ? "Sign in with Email or Phone" : "Hide other sign-in options";
+});
+const altClose = $("#altSigninClose");
+if (altClose && altPanel) altClose.addEventListener("click", () => { altPanel.hidden = true; if (altToggle) altToggle.textContent = "Sign in with Email or Phone"; });
+
 async function signOutUser() {
   if (fb && fb.user) {
     try { await fb.authM.signOut(fb.auth); } catch { /* gate reappears via auth state */ }
@@ -3052,6 +3215,7 @@ async function deleteProject(name) {
   if (!name) return;
   try { await idbDel("projects", name); } catch { /* list refresh below still applies */ }
   await cloudDeleteProject(name);
+  syncProjectListIndex();
   if (savedName === name) savedName = null;
   renderDashboard($("#projSearch") ? $("#projSearch").value : "");
   setNote(`Project \u201C${name}\u201D deleted.`);
