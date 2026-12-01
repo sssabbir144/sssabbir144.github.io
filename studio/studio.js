@@ -3278,6 +3278,7 @@ function refreshAdminPayVisibility() {
   const u = $("#adminUsersSection"); if (u) u.hidden = !on;
   const b = $("#adminBlockedSection"); if (b) b.hidden = !on;
   const g = $("#adminGrantsSection"); if (g) g.hidden = !on;
+  const ha = $("#homeAdminBtn"); if (ha) ha.hidden = !on;
 }
 function fmtDate(ms) {
   if (!ms) return "";
@@ -3430,6 +3431,15 @@ async function loadAdminUsers() {
     }
   } catch { note.textContent = "Could not load users — check the connection and Firestore rules."; list.appendChild(note); }
 }
+/* ---------------- Home (Ss Pro-style shell) ---------------- */
+function goToolFromHome(toolId) { setView("editor"); if (toolId) selectTool(toolId); }
+const homeStudioBtn = $("#homeStudioBtn"); if (homeStudioBtn) homeStudioBtn.addEventListener("click", () => goToolFromHome(null));
+const homeCharBtn = $("#homeCharBtn"); if (homeCharBtn) homeCharBtn.addEventListener("click", () => goToolFromHome("character"));
+const homeAssetsBtn = $("#homeAssetsBtn"); if (homeAssetsBtn) homeAssetsBtn.addEventListener("click", () => goToolFromHome("assets"));
+const homePackagesBtn = $("#homePackagesBtn"); if (homePackagesBtn) homePackagesBtn.addEventListener("click", () => openPlans());
+const homeAdminBtn = $("#homeAdminBtn"); if (homeAdminBtn) homeAdminBtn.addEventListener("click", () => { const s = $("#adminUsersSection"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); });
+const homeMenuBtn = $("#homeMenuBtn"); if (homeMenuBtn) homeMenuBtn.addEventListener("click", () => { const av = $("#dashAvatar"); if (av) { av.scrollIntoView({ behavior: "smooth", block: "center" }); av.click(); } });
+
 const adminUsersLoadBtn = $("#adminUsersLoad");
 if (adminUsersLoadBtn) adminUsersLoadBtn.addEventListener("click", loadAdminUsers);
 
@@ -4230,6 +4240,7 @@ function applyPlan(plan, expiry) {
   const b = $("#planBadge");
   if (isOwnerAcct) {
     b.textContent = "ADMIN";
+    const hb0 = $("#homePlanBadge"); if (hb0) hb0.textContent = "ADMIN";
     b.classList.add("admin"); b.classList.remove("pro");
     return;
   }
@@ -4237,6 +4248,7 @@ function applyPlan(plan, expiry) {
   if (isPro()) ssSet(SS_KEYS.payPending, null);
   const pending = !isPro() && !!ssGet(SS_KEYS.payPending);
   b.textContent = isPro() ? (trialActive ? "TRIAL" : "PRO USER") : (pending ? "PENDING APPROVAL" : "FREE USER");
+  const hb = $("#homePlanBadge"); if (hb) hb.textContent = b.textContent;
   b.classList.toggle("pro", isPro());
   if (fb && fb.user) ssSetJ(SS_KEYS.profile, { name: fb.user.displayName || "", email: fb.user.email || "", photo: fb.user.photoURL || "", plan: userPlan, updatedAt: Date.now() });
 }

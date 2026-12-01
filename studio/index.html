@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=50">
+<link rel="stylesheet" href="studio.css?v=51">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -90,6 +90,21 @@
 
   <!-- ============ DASHBOARD — the first interface ============ -->
   <section class="dash-wrap" id="dashboard" aria-label="Your studio dashboard">
+    <div class="home-bar">
+      <button class="home-menu-btn" id="homeMenuBtn" type="button" aria-label="Menu" title="Menu">☰</button>
+      <button class="home-admin-btn" id="homeAdminBtn" type="button" hidden>ADMIN</button>
+      <span class="dash-badge" id="homePlanBadge">···</span>
+    </div>
+    <div class="home-hero">
+      <h1 class="home-title">Ss Animation</h1>
+      <p class="home-tag">Your 2D animation studio, right in your pocket.</p>
+    </div>
+    <div class="home-pills">
+      <button class="home-pill" id="homeStudioBtn" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg> Open Studio</button>
+      <button class="home-pill" id="homeCharBtn" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4.8" r="2.2"/><path d="M14.8 7.2 11.8 12.5"/><path d="M13.9 9.2 17 11l-1.6 2.6"/><path d="M13.9 9.2 10.4 10.8l1.4 2.6"/><path d="M11.8 12.5 16.2 14.8l2 4"/><path d="M11.8 12.5 8.6 15.8 5.2 14.6"/></svg> Characters</button>
+      <button class="home-pill" id="homeAssetsBtn" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h9.8a4.3 4.3 0 0 0 .9-8.5 5.8 5.8 0 0 0-11.2-1.2A4.9 4.9 0 0 0 7 18.5z"/><path d="M12.3 12.4 10.2 15.2h1.8l-1 3.2 3.1-3.9h-1.9l1.1-2.1z" fill="currentColor" stroke="none"/></svg> Asset Library</button>
+      <button class="home-pill" id="homePackagesBtn" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6L3.8 9.5l5.7-.7z"/></svg> Packages</button>
+    </div>
     <div class="dash-topbar">
       <div class="dash-brand"><img class="dash-logo" src="logo-badge.svg?v=1" alt="Ss Animation logo"><span><span class="dash-brand-accent">Ss</span> Animation</span></div>
       <span class="dash-tb-actions">
@@ -332,7 +347,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.20.0</div>
+    <div class="app-version" aria-hidden="true">v1.21.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -610,6 +625,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=72"></script>
+<script src="studio.js?v=73"></script>
 </body>
 </html>
