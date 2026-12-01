@@ -560,3 +560,6 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .boot-logo { font-family: Archivo, system-ui, sans-serif; font-weight: 800; font-size: 30px; color: #ffffff; letter-spacing: .5px; }
 .boot-logo span { color: #F5C518; }
 .boot-note { margin-top: 8px; color: #9a9a9a; font-size: 13px; }
+
+/* Admin users (Admin phase 1) */
+.admin-user-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

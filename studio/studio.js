@@ -3267,11 +3267,19 @@ async function flushPaymentQueue() {
   ssSetJ(PAY_QUEUE_KEY, left);
 }
 const payNumEl = $("#payNumber"); if (payNumEl) payNumEl.textContent = SS_PAYMENT_NUMBER;
+let accountDisabled = false;
 
 /* ---------------- Admin: payment requests ---------------- */
 function refreshAdminPayVisibility() {
-  const s = $("#adminPaySection");
-  if (s) s.hidden = !(fb && fb.user && fb.user.email === OWNER_EMAIL);
+  const on = !!(fb && fb.user && fb.user.email === OWNER_EMAIL);
+  const s = $("#adminPaySection"); if (s) s.hidden = !on;
+  const u = $("#adminUsersSection"); if (u) u.hidden = !on;
+}
+function fmtDate(ms) {
+  if (!ms) return "";
+  const n = typeof ms === "number" ? ms : (ms && typeof ms.toMillis === "function" ? ms.toMillis() : Date.parse(ms));
+  if (!n) return "";
+  return new Date(n).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 async function loadAdminPayments() {
   const list = $("#adminPayList"); if (!list || !fb || !fb.user) return;
@@ -3313,6 +3321,81 @@ async function loadAdminPayments() {
 }
 const adminPayLoadBtn = $("#adminPayLoad");
 if (adminPayLoadBtn) adminPayLoadBtn.addEventListener("click", loadAdminPayments);
+
+/* ---------------- Admin: users ---------------- */
+async function loadAdminUsers() {
+  const list = $("#adminUsersList"); if (!list || !fb || !fb.user) return;
+  list.innerHTML = "";
+  const note = document.createElement("p"); note.className = "panel-sub"; note.textContent = "Loading…"; list.appendChild(note);
+  try {
+    const { collection, getDocs, doc, setDoc, updateDoc } = fb.fsM;
+    const [uSnap, bSnap, gSnap] = await Promise.all([
+      getDocs(collection(fb.db, "users")),
+      getDocs(collection(fb.db, "blocked")).catch(() => null),
+      getDocs(collection(fb.db, "grants")).catch(() => null)
+    ]);
+    const blockedSet = new Set(); if (bSnap) bSnap.forEach(d => blockedSet.add((d.data().email || d.id || "").toLowerCase()));
+    const grantMap = {}; if (gSnap) gSnap.forEach(d => { const g = d.data(); if (g.expiresAt && g.expiresAt > Date.now()) grantMap[(g.email || d.id || "").toLowerCase()] = g; });
+    const users = [];
+    uSnap.forEach(d => users.push({ uid: d.id, ...d.data() }));
+    users.sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0));
+    list.innerHTML = "";
+    if (!users.length) { note.textContent = "No users yet."; list.appendChild(note); return; }
+    for (const u of users) {
+      const email = u.email || "(no email)";
+      const isOwnerRow = email === OWNER_EMAIL;
+      const plan = isOwnerRow ? "ADMIN" : (u.plan === "pro" && (!u.expiryDate || u.expiryDate > Date.now()) ? "PRO" : "FREE");
+      const grant = grantMap[email.toLowerCase()];
+      const row = document.createElement("div"); row.className = "admin-pay-row";
+      const info = document.createElement("div"); info.className = "admin-pay-info";
+      const l1 = document.createElement("strong"); l1.textContent = email;
+      const badge = document.createElement("span"); badge.className = "dash-badge"; badge.textContent = plan; badge.style.marginLeft = "8px";
+      l1.appendChild(badge);
+      if (u.disabled) { const b = document.createElement("span"); b.className = "dash-badge"; b.textContent = "DISABLED"; b.style.marginLeft = "6px"; l1.appendChild(b); }
+      if (blockedSet.has(email.toLowerCase())) { const b = document.createElement("span"); b.className = "dash-badge"; b.textContent = "BLOCKED"; b.style.marginLeft = "6px"; l1.appendChild(b); }
+      if (grant) { const b = document.createElement("span"); b.className = "dash-badge"; b.textContent = "TRIAL"; b.style.marginLeft = "6px"; l1.appendChild(b); }
+      const meta = [];
+      if (plan === "PRO" && u.expiryDate) meta.push("Pro until " + fmtDate(u.expiryDate));
+      if (grant) meta.push("Trial until " + fmtDate(grant.expiresAt));
+      if (u.createdAt) meta.push("Joined " + fmtDate(u.createdAt));
+      if (u.lastLogin) meta.push("Last active " + fmtDate(u.lastLogin));
+      const l2 = document.createElement("span"); l2.textContent = meta.join(" · ");
+      info.appendChild(l1); info.appendChild(document.createElement("br")); info.appendChild(l2);
+      row.appendChild(info);
+      if (!isOwnerRow) {
+        const actions = document.createElement("div"); actions.className = "admin-user-actions";
+        const dis = document.createElement("button"); dis.type = "button"; dis.className = "btn btn-panel"; dis.textContent = u.disabled ? "Enable" : "Disable";
+        dis.addEventListener("click", async () => {
+          dis.disabled = true;
+          try { await updateDoc(doc(fb.db, "users", u.uid), { disabled: !u.disabled }); setNote(`${email} ${u.disabled ? "enabled" : "disabled"}.`); loadAdminUsers(); }
+          catch { dis.disabled = false; setNote("Could not update the user — check the connection and Firestore rules."); }
+        });
+        actions.appendChild(dis);
+        const blk = document.createElement("button"); blk.type = "button"; blk.className = "btn btn-panel"; blk.textContent = blockedSet.has(email.toLowerCase()) ? "Blocked ✓" : "Block";
+        blk.disabled = blockedSet.has(email.toLowerCase());
+        blk.addEventListener("click", async () => {
+          blk.disabled = true;
+          try { await setDoc(doc(fb.db, "blocked", email), { email, uid: u.uid, blockedAt: Date.now() }); setNote(`${email} blocked.`); loadAdminUsers(); }
+          catch { blk.disabled = false; setNote("Could not block — check the connection and Firestore rules."); }
+        });
+        actions.appendChild(blk);
+        for (const days of [1, 3, 7]) {
+          const t = document.createElement("button"); t.type = "button"; t.className = "btn btn-panel"; t.textContent = `Trial ${days}d`;
+          t.addEventListener("click", async () => {
+            t.disabled = true;
+            try { await setDoc(doc(fb.db, "grants", email), { email, uid: u.uid, days, grantedAt: Date.now(), expiresAt: Date.now() + days * 86400000 }); setNote(`Trial granted to ${email} — ${days} day${days > 1 ? "s" : ""}.`); loadAdminUsers(); }
+            catch { t.disabled = false; setNote("Could not grant the trial — check the connection and Firestore rules."); }
+          });
+          actions.appendChild(t);
+        }
+        row.appendChild(actions);
+      }
+      list.appendChild(row);
+    }
+  } catch { note.textContent = "Could not load users — check the connection and Firestore rules."; list.appendChild(note); }
+}
+const adminUsersLoadBtn = $("#adminUsersLoad");
+if (adminUsersLoadBtn) adminUsersLoadBtn.addEventListener("click", loadAdminUsers);
 
 /* ---------------- Eraser PhotoEditor (real engine) ---------------- */
 const er = { tool: "eraser", drawing: false, sel: null, lasso: [], last: null, has: false };
@@ -4001,6 +4084,7 @@ function applyPlan(plan, expiry) {
     const ms = typeof expiry === "number" ? expiry : (expiry && typeof expiry.toMillis === "function" ? expiry.toMillis() : Date.parse(expiry));
     if (ms && ms < Date.now()) p = "free";
   }
+  if (accountDisabled && !isOwnerAcct) p = "free";
   userPlan = isOwnerAcct ? "pro" : p;
   const b = $("#planBadge");
   if (isOwnerAcct) {
@@ -4039,13 +4123,18 @@ async function onUser(user) {
   try {
     const { doc, setDoc, getDoc } = fb.fsM;
     const ref = doc(fb.db, "users", user.uid);
-    await setDoc(ref, {
+    const before = await getDoc(ref);
+    const base = {
       name: user.displayName || "", email: user.email || "", photo: user.photoURL || "",
       lastLogin: Date.now()
-    }, { merge: true });
+    };
+    if (!before.exists() || !before.data().createdAt) base.createdAt = Date.now();
+    await setDoc(ref, base, { merge: true });
     const snap = await getDoc(ref);
     cloudOk = true;
+    accountDisabled = !!(snap.exists() && snap.data().disabled) && user.email !== OWNER_EMAIL;
     applyPlan(snap.exists() ? snap.data().plan : "free", snap.exists() ? snap.data().expiryDate : null);
+    if (accountDisabled) setNote("This account has been disabled. Please contact support.");
     flushPaymentQueue();
   } catch {
     cloudOk = false;
