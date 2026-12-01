@@ -864,6 +864,68 @@ function addSpritePack(kind, name) {
   addObject({ type: "sprite", name, frames: spriteFrames(kind), frameDur: 0.12, x: 640, y: 430, scale: 1, rot: 0, flip: false, op: 1 });
   setNote(`${name} added — press Play and it moves. Scrub the playhead to step through the cycle.`);
 }
+let spriteStripId = null, spriteAtlas = false;
+function mirrorCustomSheets() {
+  try { ssSetJ("SS_CUSTOM_SPRITE_SHEETS_V1", libraryItems.filter(i => i.kind === "spritesheet").map(i => ({ id: i.id, name: i.name, cols: i.cols, rows: i.rows, fps: i.fps, frameCount: i.frameCount, createdAt: i.at || 0 }))); } catch { }
+}
+async function addCustomSpriteSheet(file, name, cols, rows, fps) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  try { await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; }); }
+  catch { setNote("That image could not be read — try a PNG or JPG sprite sheet."); return; }
+  const fw = Math.floor(img.naturalWidth / cols), fh = Math.floor(img.naturalHeight / rows);
+  if (fw < 4 || fh < 4) { setNote("That sheet is too small for this grid — try fewer columns or rows."); return; }
+  const frames = [], S = Math.max(fw, fh);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const cv = document.createElement("canvas"); cv.width = cv.height = S;
+    cv.getContext("2d").drawImage(img, c * fw, r * fh, fw, fh, (S - fw) / 2, (S - fh) / 2, fw, fh);
+    frames.push(cv.toDataURL("image/png"));
+  }
+  const rec = { id: nid("sp"), kind: "spritesheet", name, cols, rows, fps, frameCount: frames.length, frames, at: Date.now() };
+  try { await idbPut("library", rec); } catch { setNote("The sheet was sliced but could not be saved on this device."); }
+  libraryItems.push(rec);
+  mirrorCustomSheets();
+  setNote(`Sprite sheet "${name}" sliced into ${frames.length} frames at ${fps} fps — Add to Timeline when ready.`);
+  selectTool("sprite");
+}
+function drawAtlasCanvases() {
+  $$("[data-atlas]", panel).forEach(cv => {
+    const sh = libraryItems.find(i => i.id === cv.dataset.atlas);
+    if (!sh || !sh.frames) return;
+    const x = cv.getContext("2d"), cell = 46;
+    sh.frames.forEach((f, ix) => {
+      const img = ensureDataImage(f);
+      const cx = (ix % sh.cols) * cell, cy = Math.floor(ix / sh.cols) * cell;
+      const draw = () => { x.clearRect(cx, cy, cell, cell); if (img.complete && img.naturalWidth) x.drawImage(img, cx + 2, cy + 2, cell - 4, cell - 4); x.strokeStyle = "#555"; x.strokeRect(cx + .5, cy + .5, cell - 1, cell - 1); x.fillStyle = "#F5C518"; x.font = "bold 10px sans-serif"; x.fillText(String(ix + 1), cx + 4, cy + 12); };
+      if (img.complete) draw(); else img.onload = draw;
+    });
+  });
+}
+function wireSprite() {
+  $$("[data-sheet]", panel).forEach(b => b.addEventListener("click", () => {
+    const sh = libraryItems.find(i => i.id === b.dataset.sheet);
+    if (!sh) return;
+    addObject({ type: "sprite", name: sh.name, frames: sh.frames, frameDur: 1 / (sh.fps || 12), x: 640, y: 430, scale: 1, rot: 0, flip: false, op: 1 });
+    setNote(`${sh.name} added — press Play and it moves.`);
+  }));
+  $$("[data-strip]", panel).forEach(b => b.addEventListener("click", () => { spriteStripId = spriteStripId === b.dataset.strip ? null : b.dataset.strip; selectTool("sprite"); }));
+  $$("[data-parts]", panel).forEach(b => b.addEventListener("click", () => {
+    const sh = libraryItems.find(i => i.id === b.dataset.parts);
+    if (!sh || !sh.frames) return;
+    sh.frames.forEach((f, ix) => { const a = document.createElement("a"); a.href = f; a.download = `${sh.name.replace(/[^a-z0-9_-]+/gi, "_")}-frame-${String(ix + 1).padStart(2, "0")}.png`; document.body.appendChild(a); a.click(); a.remove(); });
+    setNote(`Exporting ${sh.frames.length} parts of "${sh.name}" — your browser may ask to allow multiple downloads.`);
+  }));
+  const ab = $("#spAtlasBtn");
+  if (ab) ab.addEventListener("click", () => { spriteAtlas = !spriteAtlas; selectTool("sprite"); });
+  const sb = $("#spSliceBtn");
+  if (sb) sb.addEventListener("click", () => {
+    const f = $("#spFile").files && $("#spFile").files[0];
+    if (!f) { setNote("Choose a sprite sheet image first (Upload Sprite Frames)."); return; }
+    const name = ($("#spName").value || "").trim() || f.name.replace(/\.[^.]+$/, "") || "Sprite Animation";
+    addCustomSpriteSheet(f, name, Math.min(12, Math.max(1, +$("#spCols").value || 4)), Math.min(12, Math.max(1, +$("#spRows").value || 2)), Math.min(30, Math.max(1, +$("#spFps").value || 12)));
+  });
+  if (spriteAtlas) drawAtlasCanvases();
+}
 function stagePos(evt) {
   const r = stageEl.getBoundingClientRect();
   const vx = (evt.clientX - r.left) / r.width * 1280, vy = (evt.clientY - r.top) / r.height * 720;
@@ -2038,11 +2100,29 @@ const PANELS = {
         <input type="file" id="libImport" accept="application/json" hidden></label>
       ${note("Owner uploads are stored in this browser for now; cloud storage (Phase F) will carry them to every visitor. Use the backup file to keep them safe and move them later.")}
     </details>`,
-  sprite: () => `<h4>Sprite Sheet</h4>
-    <p class="panel-sub">Ready animation packs — 6 frames each. Add one, press Play, and it moves; keyframes can carry it across the scene.</p>
+  sprite: () => { const sheets = libraryItems.filter(i => i.kind === "spritesheet"); return `<h4>Sprite Sheet</h4>
+    <p class="panel-sub"><strong>Sprite Character</strong> — ready animation packs, 6 frames each. Add one, press Play, and it moves; keyframes can carry it across the scene.</p>
     ${[["bird", "Bird Fly"], ["walkers", "Boy and Girl Walking"], ["boy", "Boy Walking"], ["dog", "Dog Walk"], ["girl", "Girl Walk"], ["cat", "Cat Walk"]].map(s =>
       `<div class="mini-card" style="margin-bottom:9px"><span class="mc-ico">🐾</span><span class="mc-name">${s[1]}</span>
-      <button class="btn btn-panel panel-btn" data-sprite="${s[0]}|${s[1]}" type="button">Add to Timeline</button></div>`).join("")}`,
+      <button class="btn btn-panel panel-btn" data-sprite="${s[0]}|${s[1]}" type="button">Add to Timeline</button></div>`).join("")}
+    <h4 style="margin-top:14px">Custom Sprite Sheets</h4>
+    ${sheets.length ? sheets.map(sh => `<div class="mini-card" style="margin-bottom:9px"><span class="mc-ico">🎞️</span><span class="mc-name">${sh.name}</span><span class="pro-tag">${sh.frameCount} frames · ${sh.fps} fps</span>
+      <button class="btn btn-panel panel-btn" data-sheet="${sh.id}" type="button">Add to Timeline</button>
+      <button class="btn btn-panel panel-btn" data-strip="${sh.id}" type="button">${spriteStripId === sh.id ? "Hide Frame Strip" : "Show Frame Strip"}</button>
+      ${spriteStripId === sh.id ? `<div class="sp-strip">${(sh.frames || []).map(f => `<img class="sp-frame" src="${f}" alt="">`).join("")}</div>` : ""}
+      ${spriteAtlas ? `<canvas class="sp-atlas" data-atlas="${sh.id}" width="${(sh.cols || 1) * 46}" height="${(sh.rows || 1) * 46}"></canvas>
+      <button class="btn btn-panel panel-btn" data-parts="${sh.id}" type="button">Export parts</button>` : ""}
+    </div>`).join("") : `<p class="panel-sub">No custom sheets yet — slice your first sheet below.</p>`}
+    <button class="btn btn-panel panel-btn" id="spAtlasBtn" type="button" title="${spriteAtlas ? "Close Sliced Atlas View" : "Open Sliced Atlas (View/Export parts & Auto-Slice Sprite Sheets)"}">Sliced Atlas</button>
+    <label class="field">Sheet name <input type="text" id="spName" placeholder="e.g. My Walk Cycle"></label>
+    <label class="btn btn-accent panel-btn" style="display:block;text-align:center;cursor:pointer">Upload Sprite Frames
+      <input type="file" accept="image/*" id="spFile" hidden></label>
+    <div class="field-row">
+      <label class="field">Columns <input type="number" id="spCols" min="1" max="12" value="4"></label>
+      <label class="field">Rows <input type="number" id="spRows" min="1" max="12" value="2"></label>
+    </div>
+    <label class="field">FPS <input type="number" id="spFps" min="1" max="30" value="12"></label>
+    <button class="btn btn-panel panel-btn" id="spSliceBtn" type="button">Auto-Slice &amp; Save Sheet</button>`; },
   sounds: () => `<h4>Sounds</h4>
     <div class="chip-row">${["All", "BGM", "SFX", "Voice"].map(f => `<button class="chip${soundFilter === f ? " active" : ""}" type="button" data-sfilter="${f}">${f}</button>`).join("")}</div>
     ${soundFilter !== "Voice" ? AUDIO_TRACKS.filter(t => soundFilter === "All" || t.kind === soundFilter).map(t => `
@@ -2233,6 +2313,7 @@ function wirePanel() {
   $$("[data-sprite]", panel).forEach(c => c.addEventListener("click", () => {
     const [kind, name] = c.dataset.sprite.split("|"); addSpritePack(kind, name);
   }));
+  wireSprite();
   wireLibrary();
   wireFx();
   wireCharStudio();
@@ -2292,6 +2373,7 @@ async function loadLibrary() {
     ssSetJ("SS_CACHED_ASSET_LIBRARY_V1", [...meta].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
     ssSetJ("SS_CACHED_BACKGROUND_LIBRARY_V1", meta.filter(i => i.kind === "background" && !i.packId));
     ssSetJ("SS_CACHED_BACKGROUND_COMBOS_V1", meta.filter(i => i.kind === "combo").map(p => ({ ...p, views: meta.filter(v => v.packId === p.id).length })));
+    mirrorCustomSheets();
   } catch { /* library caches are best-effort */ }
   userTracks = libraryItems.filter(i => i.kind === "audiotrack").map(i => ({ id: i.id, name: i.name, kind: i.akind || "BGM", dur: i.dur || 5, assetId: i.assetId, user: true }));
 }
