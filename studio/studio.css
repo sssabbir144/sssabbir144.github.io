@@ -59,6 +59,7 @@
 .sp-strip{display:flex;gap:4px;overflow-x:auto;padding:6px 0;width:100%}
 .sp-frame{width:44px;height:44px;object-fit:contain;background:#1c1c1c;border:1px solid #333;border-radius:6px;flex:none}
 .sp-atlas{width:100%;max-width:280px;background:#141414;border:1px solid #333;border-radius:8px;margin-top:6px}
+#tutPlayer iframe,#tutPlayer video{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block}
 .rg-row{flex-wrap:wrap;gap:6px;align-items:center}
 .rg-label{font-weight:700;font-size:12px}
 .rg-modeline{font-size:11px;color:var(--muted)}

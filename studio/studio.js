@@ -1869,6 +1869,25 @@ const SPRITES = ["Bird Fly", "Boy and Girl Walking", "Boy Walking", "Dog Walk", 
 const TUTORIALS = [
   ["How to Create a Character", "7:19"], ["How to Make a Cartoon Video", "6:16"],
   ["Full Studio Tutorial", "12:46"], ["Bangla Tutorial", "10:21"]];
+function tutorialList() {
+  let list = null;
+  try { list = ssGetJ("SS_TUTORIAL_VIDEOS_V1", null); } catch { }
+  if (!Array.isArray(list)) {
+    list = TUTORIALS.map(t => ({ title: t[0], duration: t[1], url: "" }));
+    try { ssSetJ("SS_TUTORIAL_VIDEOS_V1", list); } catch { }
+  }
+  return list;
+}
+function openTutorial(i) {
+  const t = tutorialList()[i];
+  if (!t || !t.url) return;
+  $("#tutTitle").textContent = t.title;
+  const box = $("#tutPlayer");
+  const yt = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/.exec(t.url);
+  if (yt) box.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt[1]}" title="${t.title}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  else box.innerHTML = `<video src="${t.url}" controls playsinline></video>`;
+  openModal("#tutorialModal");
+}
 const TOOLS = [
   { id: "character", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="4.8" r="2.2"/><path d="M14.8 7.2 11.8 12.5"/><path d="M13.9 9.2 17 11l-1.6 2.6"/><path d="M13.9 9.2 10.4 10.8l1.4 2.6"/><path d="M11.8 12.5 16.2 14.8l2 4"/><path d="M11.8 12.5 8.6 15.8 5.2 14.6"/></svg>', name: "Character" },
   { id: "media", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8a2 2 0 0 1 2-2h3.4l2.1 2.4h7.5a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>', name: "Media" },
@@ -2207,11 +2226,18 @@ const PANELS = {
   eraser: () => `<h4>Eraser</h4>
     <p class="panel-sub">Remove backgrounds and clean up images in the Photo Editor.</p>
     <button class="btn btn-accent panel-btn" id="openEraserBtn" type="button">Open Photo Editor</button>`,
-  tutorial: () => `<h4>Tutorial</h4>
+  tutorial: () => { const isAdm = (() => { try { return !!(fb && fb.user && fb.user.email === OWNER_EMAIL); } catch { return false; } })(); return `<h4>Tutorial</h4>
     <p class="panel-sub">Learn the studio step by step.</p>
-    ${TUTORIALS.map(t => `<div class="mini-card" style="margin-bottom:9px"><span class="mc-ico">▶️</span>
-      <span class="mc-name">${t[0]}</span><span class="panel-sub" style="display:block;margin:2px 0 0">${t[1]}</span></div>`).join("")}
-    ${note("Tutorial videos are being recorded and will play right here.")}`,
+    ${tutorialList().map((t, i) => `<div class="mini-card" style="margin-bottom:9px"><span class="mc-ico">▶️</span>
+      <span class="mc-name">${t.title}</span><span class="mc-meta">${t.duration || ""}</span>
+      ${t.url ? `<button class="btn btn-accent panel-btn" data-tutwatch="${i}" type="button">Watch</button>` : ""}
+      ${isAdm && t.url ? `<button class="btn btn-panel panel-btn" data-tutdel="${i}" type="button">Remove</button>` : ""}</div>`).join("")}
+    ${isAdm ? `<h4 style="margin-top:14px">Add Tutorial Video</h4>
+    <label class="fld">Title <input type="text" id="tutAddTitle" placeholder="Lesson title"></label>
+    <label class="fld">Video URL (YouTube or mp4) <input type="text" id="tutAddUrl" placeholder="https://…"></label>
+    <label class="fld">Duration <input type="text" id="tutAddDur" placeholder="7:19"></label>
+    <button class="btn btn-accent panel-btn" id="tutAddBtn" type="button">Add Tutorial Video</button>` : ""}
+    ${note("Lessons with a video link play right here; the rest are on the way.")}`; },
   cinema: () => `<h4>Cinema</h4>
     <p class="panel-sub">Watch Ss Animation cartoons on YouTube.</p>
     <button class="btn btn-accent panel-btn" id="openCinemaBtn" type="button">Open Cinema</button>`
@@ -2397,6 +2423,24 @@ function wirePanel() {
     setNote("Photo Editor open — use Open to load an image, or select an image on the canvas first and use Send Image to Eraser.");
   });
   const oe = $("#openEraserBtn"); if (oe) oe.addEventListener("click", openEraser);
+  $$("[data-tutwatch]", panel).forEach(b => b.addEventListener("click", () => openTutorial(+b.dataset.tutwatch)));
+  $$("[data-tutdel]", panel).forEach(b => b.addEventListener("click", () => {
+    const list = tutorialList(); const t = list[+b.dataset.tutdel];
+    list.splice(+b.dataset.tutdel, 1);
+    try { ssSetJ("SS_TUTORIAL_VIDEOS_V1", list); } catch { }
+    setNote(`"${t ? t.title : "Tutorial"}" removed from the list.`);
+    selectTool("tutorial");
+  }));
+  const tab = $("#tutAddBtn");
+  if (tab) tab.addEventListener("click", () => {
+    const title = ($("#tutAddTitle").value || "").trim(), url = ($("#tutAddUrl").value || "").trim(), dur = ($("#tutAddDur").value || "").trim();
+    if (!title || !url) { setNote("Give the lesson a title and a video URL first."); return; }
+    const list = tutorialList();
+    list.push({ title, duration: dur, url });
+    try { ssSetJ("SS_TUTORIAL_VIDEOS_V1", list); } catch { }
+    setNote(`"${title}" added to the Tutorial list.`);
+    selectTool("tutorial");
+  });
   const oc = $("#openCinemaBtn"); if (oc) oc.addEventListener("click", () => openModal("#cinemaModal"));
   const rb = $("#recordBtn");
   if (rb) rb.addEventListener("click", async () => {
@@ -2796,6 +2840,8 @@ $$(".modal-backdrop").forEach(m => {
   m.addEventListener("click", (e) => { if (e.target === m) closeModal(m); });
   $$("[data-close]", m).forEach(b => b.addEventListener("click", () => closeModal(m)));
 });
+const tutModalEl = $("#tutorialModal");
+if (tutModalEl) tutModalEl.addEventListener("click", () => setTimeout(() => { if (tutModalEl.hidden) { const p = $("#tutPlayer"); if (p) p.innerHTML = ""; } }, 60));
 /* ---------------- Export engine (Phase E) ----------------
    Frames are drawn by the real stage renderer at export resolution.
    MP4: ffmpeg.wasm, loaded on demand and cached for offline reuse.
