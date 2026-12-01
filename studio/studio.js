@@ -1941,6 +1941,21 @@ function setView(v) {
   window.scrollTo({ top: 0 });
   if (v === "editor") requestAnimationFrame(() => { try { drawStage(); drawPlayhead(); } catch { /* stage not ready yet */ } });
 }
+/* Back navigation (owner's order): one clear path home from anywhere in the app.
+   The Boss app (v1.1.2) calls window.ssGoHome() from the phone back button:
+   true = the press was consumed (went back a step); false = already home. */
+function ssGoHome() {
+  const alt = $("#altSigninPanel");
+  if (alt && !alt.hidden) { alt.hidden = true; return true; }
+  const openModal = $$(".modal-backdrop").find(m => !m.hidden);
+  if (openModal) { openModal.hidden = true; return true; }
+  if (document.body.classList.contains("view-editor")) { setView("dash"); return true; }
+  return false;
+}
+window.ssGoHome = ssGoHome;
+const appBackBtn = $("#appBackBtn");
+if (appBackBtn) appBackBtn.addEventListener("click", () => { ssGoHome(); });
+
 /* The Eraser lives in the rail panel now: its frame node is parked inside the
    (never shown) overlay holder whenever another tool is active. */
 const erFrame = $("#eraserOverlay .editor-frame");
