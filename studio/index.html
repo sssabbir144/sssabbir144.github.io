@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=47">
+<link rel="stylesheet" href="studio.css?v=48">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -145,6 +145,12 @@
         </div>
       </div>
       <div class="dash-sync-row"><button type="button" class="dash-sync" id="dashSyncStatus">● Auto-saved</button></div>
+      <section id="adminPaySection" hidden aria-label="Payment requests (admin)" style="margin:18px 0">
+        <h3 style="margin:0 0 4px">Payment Requests <span class="dash-badge">ADMIN</span></h3>
+        <p class="panel-sub">Approve a request to activate Pro on that account (expiry is set from the plan).</p>
+        <button class="btn btn-panel" id="adminPayLoad" type="button">Load Pending Requests</button>
+        <div id="adminPayList" style="margin-top:10px"></div>
+      </section>
       <div id="projList"></div>
     </div>
 
@@ -288,7 +294,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.15.0</div>
+    <div class="app-version" aria-hidden="true">v1.16.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -566,6 +572,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=65"></script>
+<script src="studio.js?v=66"></script>
 </body>
 </html>

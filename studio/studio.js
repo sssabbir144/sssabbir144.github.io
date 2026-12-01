@@ -100,6 +100,8 @@ const ssGetJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); 
 const ssSetJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const TOOL_VIEW_IDS = { character: "character_studio", assets: "asset_library", ik: "anim_ik" };
 const SS_CINEMA_URL = "https://www.gotocinema.net"; // Cinema tool: external site (spec: id "movie", isExternal) — one place to change the destination
+const SS_PAYMENT_NUMBER = "01313950953"; // Pro payment number (bKash / Nagad / Rocket, Personal) — the ONLY place it lives; final confirmation pending
+const SS_PLANS = { "Pro — 30 Days · ৳200": { amount: 200, days: 30 }, "Pro — 6 Months · ৳1000": { amount: 1000, days: 180 }, "Pro — 1 Year · ৳2000": { amount: 2000, days: 365 } };
 const proGateMode = () => (ssGet(SS_KEYS.gateMode) === "current" ? "current" : "spec"); // owner decision 2026-12-01: spec Pro-gate is the default
 function projectIdFor(name, list) {
   const l = list || ssGetJ(SS_KEYS.projList, []);
@@ -3223,26 +3225,79 @@ $("#paySubmitBtn").addEventListener("click", async () => {
     $("#payNote").textContent = "Please add your sender number and the Transaction ID so we can verify your payment.";
     return;
   }
-  const subs = JSON.parse(localStorage.getItem("ssanim_pay_subs") || "[]");
-  subs.push({ plan: payPlan, method: payMethod, sender, trx, at: new Date().toISOString() });
-  localStorage.setItem("ssanim_pay_subs", JSON.stringify(subs));
+  const meta = SS_PLANS[payPlan] || { amount: 0, days: 30 };
+  const req = { plan: payPlan, amount: meta.amount, days: meta.days, method: payMethod, sender, trx, status: "pending" };
   ssSetJ(SS_KEYS.payPending, { at: Date.now(), plan: payPlan });
   let cloudSent = false;
   if (fb && fb.user && cloudOk) {
-    try {
-      const { collection, addDoc, serverTimestamp } = fb.fsM;
-      await addDoc(collection(fb.db, "payments"), {
-        uid: fb.user.uid, email: fb.user.email || "", plan: payPlan, method: payMethod,
-        sender, trx, status: "pending", createdAt: serverTimestamp()
-      });
-      cloudSent = true;
-    } catch { cloudSent = false; }
+    try { await sendPaymentRequest({ ...req, uid: fb.user.uid, email: fb.user.email || "" }); cloudSent = true; } catch { cloudSent = false; }
   }
+  if (!cloudSent) { const q = payQueue(); q.push({ ...req, email: fb && fb.user ? (fb.user.email || "") : "" }); ssSetJ(PAY_QUEUE_KEY, q); }
   try { applyPlan(userPlan); } catch { }
   $("#payNote").textContent = cloudSent
     ? "Received — thank you! We verify payments by hand and activate Pro within a few minutes to 24 hours."
-    : "Received on this device — thank you! The cloud copy could not be saved just now, so please also send your Transaction ID on WhatsApp (link on the dashboard) so we can verify and activate Pro within a few minutes to 24 hours.";
+    : "Saved on this device — thank you! Your request will be sent automatically when the connection is back, and we verify payments by hand and activate Pro within a few minutes to 24 hours after it reaches us.";
 });
+const PAY_QUEUE_KEY = "SS_PENDING_PAYMENT_REQUESTS_V1";
+function payQueue() { return ssGetJ(PAY_QUEUE_KEY, []) || []; }
+async function sendPaymentRequest(req) {
+  const { collection, addDoc, serverTimestamp } = fb.fsM;
+  await addDoc(collection(fb.db, "payment_requests"), { ...req, createdAt: serverTimestamp() });
+}
+async function flushPaymentQueue() {
+  if (!fb || !fb.user || !cloudOk) return;
+  const q = payQueue(); if (!q.length) return;
+  const left = [];
+  for (const r of q) { try { await sendPaymentRequest({ ...r, uid: fb.user.uid, email: fb.user.email || r.email || "" }); } catch { left.push(r); } }
+  ssSetJ(PAY_QUEUE_KEY, left);
+}
+const payNumEl = $("#payNumber"); if (payNumEl) payNumEl.textContent = SS_PAYMENT_NUMBER;
+
+/* ---------------- Admin: payment requests ---------------- */
+function refreshAdminPayVisibility() {
+  const s = $("#adminPaySection");
+  if (s) s.hidden = !(fb && fb.user && fb.user.email === OWNER_EMAIL);
+}
+async function loadAdminPayments() {
+  const list = $("#adminPayList"); if (!list || !fb || !fb.user) return;
+  list.innerHTML = "";
+  const note = document.createElement("p"); note.className = "panel-sub"; note.textContent = "Loading…"; list.appendChild(note);
+  try {
+    const { collection, query, where, orderBy, getDocs } = fb.fsM;
+    const snap = await getDocs(query(collection(fb.db, "payment_requests"), where("status", "==", "pending"), orderBy("createdAt", "asc")));
+    list.innerHTML = "";
+    if (snap.empty) { note.textContent = "No pending payment requests."; list.appendChild(note); return; }
+    snap.forEach(d => {
+      const r = d.data();
+      const row = document.createElement("div"); row.className = "admin-pay-row";
+      const info = document.createElement("div"); info.className = "admin-pay-info";
+      const l1 = document.createElement("strong"); l1.textContent = r.plan || "Pro";
+      const l2 = document.createElement("span"); l2.textContent = `${r.email || ""} · ${r.method || ""} · from ${r.sender || ""} · TrxID ${r.trx || ""}`;
+      info.appendChild(l1); info.appendChild(document.createElement("br")); info.appendChild(l2);
+      const ok = document.createElement("button"); ok.type = "button"; ok.className = "btn btn-accent"; ok.textContent = "Approve";
+      ok.addEventListener("click", async () => {
+        ok.disabled = true;
+        try {
+          const { doc, updateDoc } = fb.fsM;
+          await updateDoc(doc(fb.db, "users", r.uid), { plan: "pro", expiryDate: Date.now() + (r.days || 30) * 86400000 });
+          await updateDoc(doc(fb.db, "payment_requests", d.id), { status: "approved", approvedAt: Date.now() });
+          setNote(`Pro activated for ${r.email || "user"} — ${(r.days || 30)} days.`);
+          loadAdminPayments();
+        } catch { ok.disabled = false; setNote("Approval failed — check the connection and Firestore rules."); }
+      });
+      const no = document.createElement("button"); no.type = "button"; no.className = "btn btn-panel"; no.textContent = "Reject";
+      no.addEventListener("click", async () => {
+        no.disabled = true;
+        try { const { doc, updateDoc } = fb.fsM; await updateDoc(doc(fb.db, "payment_requests", d.id), { status: "rejected" }); loadAdminPayments(); }
+        catch { no.disabled = false; setNote("Reject failed — check the connection and Firestore rules."); }
+      });
+      row.appendChild(info); row.appendChild(ok); row.appendChild(no);
+      list.appendChild(row);
+    });
+  } catch { note.textContent = "Could not load requests — check the connection and Firestore rules."; }
+}
+const adminPayLoadBtn = $("#adminPayLoad");
+if (adminPayLoadBtn) adminPayLoadBtn.addEventListener("click", loadAdminPayments);
 
 /* ---------------- Eraser PhotoEditor (real engine) ---------------- */
 const er = { tool: "eraser", drawing: false, sel: null, lasso: [], last: null, has: false };
@@ -3924,9 +3979,14 @@ function showGate() {
   requestAnimationFrame(() => g.classList.remove("hide"));
   window.scrollTo({ top: 0 });
 }
-function applyPlan(plan) {
+function applyPlan(plan, expiry) {
   const isOwnerAcct = !!(fb && fb.user && fb.user.email === OWNER_EMAIL);
-  userPlan = isOwnerAcct ? "pro" : (plan === "pro" ? "pro" : "free");
+  let p = plan === "pro" ? "pro" : "free";
+  if (p === "pro" && expiry != null) {
+    const ms = typeof expiry === "number" ? expiry : (expiry && typeof expiry.toMillis === "function" ? expiry.toMillis() : Date.parse(expiry));
+    if (ms && ms < Date.now()) p = "free";
+  }
+  userPlan = isOwnerAcct ? "pro" : p;
   const b = $("#planBadge");
   if (isOwnerAcct) {
     b.textContent = "ADMIN";
@@ -3954,8 +4014,9 @@ function personalize(user) {
   if (me) me.textContent = user.email || "";
 }
 async function onUser(user) {
-  if (!user) { if (fb) fb.user = null; ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(""); showGate(); return; }
+  if (!user) { if (fb) fb.user = null; refreshAdminPayVisibility(); ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(""); showGate(); return; }
   fb.user = user;
+  refreshAdminPayVisibility();
   const wantPage = ssGet(SS_KEYS.page), wantProj = ssGet(SS_KEYS.openedProj);
   dismissGate();
   personalize(user);
@@ -3969,7 +4030,8 @@ async function onUser(user) {
     }, { merge: true });
     const snap = await getDoc(ref);
     cloudOk = true;
-    applyPlan(snap.exists() ? snap.data().plan : "free");
+    applyPlan(snap.exists() ? snap.data().plan : "free", snap.exists() ? snap.data().expiryDate : null);
+    flushPaymentQueue();
   } catch {
     cloudOk = false;
     applyPlan("free");

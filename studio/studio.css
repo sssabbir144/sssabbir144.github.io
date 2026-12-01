@@ -548,3 +548,7 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .cs-lbtn:disabled { opacity: .35; cursor: default; }
 .cs-add-layer { display: flex; gap: 6px; margin-top: 10px; }
 .cs-add-layer select { flex: 1; min-width: 0; }
+
+/* Admin payment requests (Step 3 payment) */
+.admin-pay-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line, #2a2a2a); border-radius: 12px; margin-bottom: 8px; }
+.admin-pay-info { flex: 1 1 220px; font-size: 13px; }
