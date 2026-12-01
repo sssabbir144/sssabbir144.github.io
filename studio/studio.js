@@ -223,6 +223,7 @@ function ensureCamKey(t) {
 }
 function objSize(o) {
   if (o.type === "char") return { w: 200, h: 350 };
+  if (o.type === "effect") return { w: 1280, h: 720 };
   if (o.type === "sprite") return { w: 220, h: 220 };
   if (o.type === "image") return { w: o.w || 420, h: o.h || 300 };
   return { w: 120, h: 120 };
@@ -599,6 +600,12 @@ function drawStage() {
         sctx.drawImage(img, -110, -110, 220, 220);
         sctx.restore();
       }
+    } else if (o.type === "effect") {
+      const d = (o.params && o.params.effectData) || {};
+      sctx.save();
+      if (d.effectType === "rain") drawFX(sctx, sc, { rain: d });
+      else if (d.effectType === "river") drawFX(sctx, sc, { river: d });
+      sctx.restore();
     } else if (o.type === "image") {
       const img = ensureImage(o.assetId);
       if (img && img.complete && img.naturalWidth) {
@@ -633,6 +640,13 @@ function drawStage() {
     }
   }
   drawFX(sctx, sc);
+  if (fxMaskDraft) {
+    sctx.save();
+    sctx.fillStyle = "rgba(245,197,24,.14)"; sctx.fillRect(fxMaskDraft.x, fxMaskDraft.y, fxMaskDraft.w, fxMaskDraft.h);
+    sctx.strokeStyle = "#F5C518"; sctx.lineWidth = 2.5; sctx.setLineDash([9, 6]);
+    sctx.strokeRect(fxMaskDraft.x, fxMaskDraft.y, fxMaskDraft.w, fxMaskDraft.h);
+    sctx.restore();
+  }
   if (!exporting) drawMotionPath(sctx, sc);
   sctx.restore();
   $("#stageEmpty").style.display = sc.objects.length ? "none" : "";
@@ -660,11 +674,23 @@ function drawMotionPath(ctx, sc) {
 }
 /* ---------------- Effects rendering (rain / river / thunder) ---------------- */
 const frand = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-function drawFX(ctx, sc) {
-  const fx = sc.fx || {};
+function drawFX(ctx, sc, fxOverride) {
+  const fx = fxOverride || sc.fx || {};
   const now = performance.now() / 1000;
   if (fx.river) {
     const rv = fx.river, wpx = 60 + rv.width * 2.2;
+    if (rv.clouds) {
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const cx = ((frand(i + 40) * 1400 + now * (6 + i * 2)) % 1500) - 110, cy = 44 + frand(i + 80) * 60;
+        ctx.fillStyle = "rgba(255,255,255,.75)";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 52, 17, 0, 0, 7); ctx.ellipse(cx + 34, cy + 4, 38, 13, 0, 0, 7); ctx.ellipse(cx - 36, cy + 5, 34, 12, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (rv.water !== false) {
     ctx.save();
     ctx.translate(640, 720 - wpx / 2 - 6);
     ctx.rotate((rv.angle - 50) * 0.0035);
@@ -678,6 +704,33 @@ function drawFX(ctx, sc) {
       ctx.beginPath(); ctx.moveTo(x + 40, wpx * 0.24); ctx.quadraticCurveTo(x + 66, wpx * 0.12, x + 92, wpx * 0.24); ctx.stroke();
     }
     ctx.restore();
+    const surfY = 720 - wpx - 6;
+    const zx0 = rv.mask ? rv.mask.x : 60, zx1 = rv.mask ? rv.mask.x + rv.mask.w : 1220;
+    if (rv.lotus) {
+      for (let i = 0; i < 5; i++) {
+        const lx = zx0 + frand(i + 300) * Math.max(60, zx1 - zx0), ly = surfY + 14 + frand(i + 350) * Math.max(10, wpx - 24) + Math.sin(now * 1.4 + i * 2) * 2;
+        ctx.save(); ctx.translate(lx, ly);
+        ctx.fillStyle = "rgba(46,125,50,.85)"; ctx.beginPath(); ctx.ellipse(0, 3, 17, 5.5, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "#f48fb1";
+        for (const a of [-0.6, 0, 0.6]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -6, 4.6, 9, 0, 0, 7); ctx.fill(); ctx.restore(); }
+        ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.arc(0, -3, 2.6, 0, 7); ctx.fill();
+        ctx.restore();
+      }
+    }
+    if (rv.fish) {
+      for (let i = 0; i < 3; i++) {
+        const cyc = (now / 3.4 + frand(i + 700)) % 1;
+        const fx0 = zx0 + frand(i + 750) * Math.max(80, zx1 - zx0 - 80);
+        const jx = fx0 + cyc * 74 - 37, jy = (surfY + 10) - Math.sin(cyc * Math.PI) * 52;
+        ctx.save(); ctx.translate(jx, jy); ctx.rotate((cyc - 0.5) * 1.5);
+        ctx.fillStyle = "#ff9d5c";
+        ctx.beginPath(); ctx.ellipse(0, 0, 13, 5.4, 0, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(-19, -6); ctx.lineTo(-19, 6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#263238"; ctx.beginPath(); ctx.arc(8, -1.4, 1.5, 0, 7); ctx.fill();
+        ctx.restore();
+      }
+    }
+    }
   }
   if (fx.rain) {
     const rn = fx.rain, count = Math.round(rn.intensity * 3.6);
@@ -696,8 +749,11 @@ function drawFX(ctx, sc) {
     if (rn.splash) {
       ctx.strokeStyle = `rgba(210,235,250,${0.35 + rn.opacity / 200})`;
       for (let i = 0; i < count / 6; i++) {
-        const sx = frand(i + 900) * 1280, ph = (now * 3 + frand(i) * 6) % 1;
-        ctx.beginPath(); ctx.ellipse(sx, 706, 4 + ph * 8, 1.6 + ph * 2.6, 0, 0, 7); ctx.stroke();
+        const ph = (now * 3 + frand(i) * 6) % 1;
+        let sx, sy;
+        if (rn.mask) { sx = rn.mask.x + frand(i + 900) * rn.mask.w; sy = rn.mask.y + frand(i + 950) * rn.mask.h; }
+        else { sx = frand(i + 900) * 1280; sy = 706; }
+        ctx.beginPath(); ctx.ellipse(sx, sy, 4 + ph * 8, 1.6 + ph * 2.6, 0, 0, 7); ctx.stroke();
       }
     }
     ctx.restore();
@@ -707,13 +763,19 @@ function drawFX(ctx, sc) {
     const a = cyc < 110 ? 0.5 : (cyc > 320 && cyc < 410 ? 0.32 : 0);
     if (a > 0) { ctx.fillStyle = `rgba(240,246,255,${a})`; ctx.fillRect(0, 0, 1280, 720); }
   }
+  if (fx.lightningAt) {
+    const dt = performance.now() / 1000 - fx.lightningAt;
+    const a = dt < 0.11 ? 0.55 : (dt > 0.2 && dt < 0.3 ? 0.35 : 0);
+    if (a > 0) { ctx.fillStyle = `rgba(240,246,255,${a})`; ctx.fillRect(0, 0, 1280, 720); }
+  }
 }
 /* FX animation loop — runs while rain/river/thunder/shake is live */
 let fxRaf = null;
 function fxActive() {
   const fx = scene().fx || {};
-  return !!(fx.rain || fx.river || fx.thunder || (fx.shake || 0) > 0);
+  return !!(fx.rain || fx.river || fx.thunder || fx.lightningAt || (fx.shake || 0) > 0 || scene().objects.some(o => o.type === "effect" && !o.hidden));
 }
+let fxMaskMode = null, fxMaskDraft = null; // Effect tool: ripple / pond boundary drawing
 function ensureFxLoop() {
   if (fxRaf) return;
   const step = () => {
@@ -812,7 +874,7 @@ function hitTest(pt) {
   const objs = scene().objects;
   for (let i = objs.length - 1; i >= 0; i--) {
     const o = objs[i];
-    if (o.hidden || o.locked) continue;
+    if (o.hidden || o.locked || o.type === "effect") continue;
     { const _c = clipOf(o); if (playT < _c.start - 0.001 || playT > _c.start + _c.dur + 0.001) continue; }
     const ev = evalAt(o, playT), { w, h } = objSize(o);
     if (Math.abs(pt.x - ev.x) <= w * ev.scale / 2 + 6 && Math.abs(pt.y - ev.y) <= h * ev.scale / 2 + 6) return o;
@@ -821,6 +883,25 @@ function hitTest(pt) {
 }
 let drag = null;
 stageEl.addEventListener("pointerdown", (e) => {
+  if (fxMaskMode) {
+    const p0 = stagePos(e);
+    stageEl.setPointerCapture(e.pointerId);
+    const mv = (ev) => { const p1 = stagePos(ev); fxMaskDraft = { x: Math.round(Math.min(p0.x, p1.x)), y: Math.round(Math.min(p0.y, p1.y)), w: Math.round(Math.abs(p1.x - p0.x)), h: Math.round(Math.abs(p1.y - p0.y)) }; drawStage(); };
+    const up = () => {
+      stageEl.removeEventListener("pointermove", mv); stageEl.removeEventListener("pointerup", up);
+      const d = fxMaskDraft, kind = fxMaskMode;
+      fxMaskDraft = null; fxMaskMode = null;
+      const sc2 = scene(); sc2.fx = sc2.fx || {};
+      if (d && d.w > 30 && d.h > 20) {
+        if (kind === "rain") { sc2.fx.rain = sc2.fx.rain || { intensity: 55, speed: 50, wind: 20, opacity: 80, splash: true }; sc2.fx.rain.mask = d; setNote("\u2705 Water ripple boundary locked! Rain will fall full screen, ripples only in this area"); }
+        else { sc2.fx.river = sc2.fx.river || { type: "river", flow: 50, width: 60, angle: 50, color1: "#57b7d9", color2: "#2e6da0", fish: false, lotus: false, clouds: false, water: true }; sc2.fx.river.mask = d; setNote("\u2705 Pond/River boundary locked! Lotus and jumping fish will not be cut off"); }
+        pushHistory();
+      } else setNote("Boundary too small \u2014 drag a wider area on the canvas.");
+      selectTool("effect"); drawStage();
+    };
+    stageEl.addEventListener("pointermove", mv); stageEl.addEventListener("pointerup", up);
+    return;
+  }
   if (handMode) {
     const sx = e.clientX, sy = e.clientY, px = panX, py = panY;
     stageEl.setPointerCapture(e.pointerId);
@@ -1878,13 +1959,32 @@ const PANELS = {
       <label class="slider-row">Water colour <input type="color" id="rvColor1" value="${rv.color1}"></label>
       <label class="slider-row">Deep colour <input type="color" id="rvColor2" value="${rv.color2}"></label>
     </div>
-    <button class="btn ${fx.rain ? "btn-panel" : "btn-accent"} panel-btn" id="fxRainBtn" type="button" style="margin-top:14px">${fx.rain ? "Stop Rain" : "Start Rain"}</button>
+    <label class="slider-row" style="display:flex;align-items:center;gap:8px">Water <input type="checkbox" id="rvWater" ${rv.water !== false ? "checked" : ""} style="width:auto"></label>
+    <label class="slider-row" style="display:flex;align-items:center;gap:8px">Fish \uD83D\uDC1F <input type="checkbox" id="rvFish" ${rv.fish ? "checked" : ""} style="width:auto"></label>
+    <label class="slider-row" style="display:flex;align-items:center;gap:8px">Water lily (Lotus) \uD83E\uDEB7 <input type="checkbox" id="rvLotus" ${rv.lotus ? "checked" : ""} style="width:auto"></label>
+    <label class="slider-row" style="display:flex;align-items:center;gap:8px">Clouds <input type="checkbox" id="rvClouds" ${rv.clouds ? "checked" : ""} style="width:auto"></label>
+    ${fx.river && fx.river.mask ? `<p class="panel-sub">\u2705 Pond/River boundary locked! Lotus and jumping fish will not be cut off</p>
+    <button class="btn btn-panel panel-btn" id="fxMaskRiverReset" type="button">Clear pond boundary</button>` : `<button class="btn btn-panel panel-btn" id="fxMaskRiverBtn" type="button">Draw Pond Boundary</button>`}
+    <button class="btn btn-panel panel-btn" id="fxSendRiver" type="button">Add to timeline as a layer (Send to Timeline)</button>
+    <p class="panel-sub" style="margin-top:14px"><strong>\uD83C\uDF27\uFE0F Rainfall (Full Screen)</strong></p>
+    <button class="btn ${fx.rain ? "btn-panel" : "btn-accent"} panel-btn" id="fxRainBtn" type="button">${fx.rain ? "Stop Rain" : "Start Rain"}</button>
+    <p class="panel-sub">Select rain intensity (Drizzle / Normal / Heavy)</p>
+    <div class="chip-row">
+      <button class="chip ${(fx.rain && fx.rain.preset) === "drizzle" ? "active" : ""}" data-fxpreset="drizzle" type="button">\uD83C\uDF26\uFE0F Drizzle</button>
+      <button class="chip ${!fx.rain || !fx.rain.preset || fx.rain.preset === "normal" ? "active" : ""}" data-fxpreset="normal" type="button">\uD83C\uDF27\uFE0F Normal</button>
+      <button class="chip ${(fx.rain && fx.rain.preset) === "heavy" ? "active" : ""}" data-fxpreset="heavy" type="button">\u26C8\uFE0F Heavy</button>
+    </div>
+    <p class="panel-sub">${fx.rain && fx.rain.preset === "drizzle" ? "Rain Mode: Light Drizzle \uD83C\uDF26\uFE0F" : fx.rain && fx.rain.preset === "heavy" ? "Rain Mode: Heavy Downpour \u26C8\uFE0F" : "Rain Mode: Normal Rain \uD83C\uDF27\uFE0F"}</p>
     <label class="slider-row">Rain intensity (drop count) <input type="range" id="rnIntensity" min="0" max="100" value="${rn.intensity}"></label>
     <label class="slider-row">Rain speed <input type="range" id="rnSpeed" min="0" max="100" value="${rn.speed}"></label>
     <label class="slider-row">Wind <input type="range" id="rnWind" min="0" max="100" value="${rn.wind}"></label>
     <label class="slider-row">Opacity <input type="range" id="rnOpacity" min="0" max="100" value="${rn.opacity}"></label>
     <label class="slider-row" style="display:flex;align-items:center;gap:8px">Splashes <input type="checkbox" id="rnSplash" ${rn.splash ? "checked" : ""} style="width:auto"></label>
+    ${fx.rain && fx.rain.mask ? `<p class="panel-sub">\u2705 Water ripple boundary locked! Rain will fall full screen, ripples only in this area</p>
+    <button class="btn btn-panel panel-btn" id="fxMaskRainReset" type="button">\u21BA Full boundary reset! Rain will fall across the entire canvas</button>` : `<button class="btn btn-panel panel-btn" id="fxMaskRainBtn" type="button">Draw Ripple Boundary</button>`}
+    <button class="btn btn-panel panel-btn" id="fxSendRain" type="button">Add to timeline as a layer (Send to Timeline)</button>
     <button class="btn btn-panel panel-btn" id="fxThunderBtn" type="button">${fx.thunder ? "Thunder: On" : "Thunder"}</button>
+    <button class="btn btn-panel panel-btn" id="fxLightningBtn" type="button">\u26A1 Trigger Lightning</button>
     <label class="slider-row">Camera shake <input type="range" id="fxShake" min="0" max="100" value="${fx.shake || 0}"></label>
     <button class="btn btn-panel panel-btn" id="fxSoundBtn" type="button">Test Rain Sound</button>
     ${note("Effects belong to this scene — switch scenes to give each one its own weather.")}`;
@@ -2359,7 +2459,7 @@ function wireFx() {
   $("#fxRiverBtn").addEventListener("click", () => {
     const fx = fxGet();
     if (fx.river) { fx.river = null; fx.shake = 0; }
-    else fx.river = { type: $("#rvType").value, flow: +$("#rvFlow").value, width: +$("#rvWidth").value, angle: +$("#rvAngle").value, color1: $("#rvColor1").value, color2: $("#rvColor2").value };
+    else fx.river = { type: $("#rvType").value, flow: +$("#rvFlow").value, width: +$("#rvWidth").value, angle: +$("#rvAngle").value, color1: $("#rvColor1").value, color2: $("#rvColor2").value, water: $("#rvWater").checked, fish: $("#rvFish").checked, lotus: $("#rvLotus").checked, clouds: $("#rvClouds").checked };
     pushHistory(); selectTool("effect"); upd(false);
     setNote(fx.river ? "River is flowing in this scene." : "River removed.");
   });
@@ -2367,7 +2467,7 @@ function wireFx() {
     const fx = fxGet();
     fx.riverType = $("#rvType").value;
     if (!fx.river) return;
-    fx.river = { type: fx.riverType, flow: +$("#rvFlow").value, width: +$("#rvWidth").value, angle: +$("#rvAngle").value, color1: $("#rvColor1").value, color2: $("#rvColor2").value };
+    fx.river = { ...fx.river, type: fx.riverType, flow: +$("#rvFlow").value, width: +$("#rvWidth").value, angle: +$("#rvAngle").value, color1: $("#rvColor1").value, color2: $("#rvColor2").value };
     upd(false);
   };
   ["rvFlow", "rvWidth", "rvAngle", "rvColor1", "rvColor2", "rvType"].forEach(id => {
@@ -2384,7 +2484,7 @@ function wireFx() {
   });
   const rnUpd = () => {
     const fx = fxGet(); if (!fx.rain) return;
-    fx.rain = { intensity: +$("#rnIntensity").value, speed: +$("#rnSpeed").value, wind: +$("#rnWind").value, opacity: +$("#rnOpacity").value, splash: $("#rnSplash").checked };
+    fx.rain = { ...fx.rain, intensity: +$("#rnIntensity").value, speed: +$("#rnSpeed").value, wind: +$("#rnWind").value, opacity: +$("#rnOpacity").value, splash: $("#rnSplash").checked };
     upd(false);
   };
   ["rnIntensity", "rnSpeed", "rnWind", "rnOpacity", "rnSplash"].forEach(id => {
@@ -2407,6 +2507,33 @@ function wireFx() {
     setRainSound(soundOn, fxGet().rain ? fxGet().rain.intensity : 55);
     e.currentTarget.textContent = soundOn ? "Stop Rain Sound" : "Test Rain Sound";
   });
+  const rvTog = () => { const fx = fxGet(); if (!fx.river) return; fx.river = { ...fx.river, water: $("#rvWater").checked, fish: $("#rvFish").checked, lotus: $("#rvLotus").checked, clouds: $("#rvClouds").checked }; upd(false); };
+  ["rvWater", "rvFish", "rvLotus", "rvClouds"].forEach(id => { const el = $("#" + id); if (el) el.addEventListener("change", () => { rvTog(); pushHistory(); }); });
+  $$("[data-fxpreset]", panel).forEach(b => b.addEventListener("click", () => {
+    const fx = fxGet();
+    const map = { drizzle: [25, "\uD83C\uDF26\uFE0F Drizzle rain selected!"], normal: [55, "\uD83C\uDF27\uFE0F Normal rain selected!"], heavy: [90, "\u26C8\uFE0F Heavy rain selected!"] };
+    const [inten, msg] = map[b.dataset.fxpreset] || map.normal;
+    fx.rain = { ...(fx.rain || { speed: 50, wind: 20, opacity: 80, splash: true }), intensity: inten, preset: b.dataset.fxpreset };
+    pushHistory(); selectTool("effect"); upd(false);
+    setNote(msg);
+  }));
+  const mb = (id, kind) => { const el = $(id); if (el) el.addEventListener("click", () => { fxMaskMode = kind; setNote("Drag on the canvas to draw the boundary \u2014 release to lock it."); }); };
+  mb("#fxMaskRainBtn", "rain"); mb("#fxMaskRiverBtn", "river");
+  const mr = $("#fxMaskRainReset"); if (mr) mr.addEventListener("click", () => { const fx = fxGet(); if (fx.rain) { delete fx.rain.mask; pushHistory(); selectTool("effect"); upd(false); } });
+  const mrr = $("#fxMaskRiverReset"); if (mrr) mrr.addEventListener("click", () => { const fx = fxGet(); if (fx.river) { delete fx.river.mask; pushHistory(); selectTool("effect"); upd(false); } });
+  const lb = $("#fxLightningBtn"); if (lb) lb.addEventListener("click", () => { const fx = fxGet(); fx.lightningAt = performance.now() / 1000; ensureFxLoop(); drawStage(); });
+  const send = (id, kind) => { const el = $(id); if (el) el.addEventListener("click", () => fxSendToTimeline(kind)); };
+  send("#fxSendRain", "rain"); send("#fxSendRiver", "river");
+}
+function fxSendToTimeline(kind) {
+  const fx = scene().fx || {};
+  const src = kind === "rain" ? fx.rain : fx.river;
+  if (!src) { setNote(kind === "rain" ? "Start the rain first, then send it to the timeline." : "Generate the river first, then send it to the timeline."); return; }
+  const data = JSON.parse(JSON.stringify(src));
+  data.effectType = kind;
+  const st = Math.round(playT * 10) / 10;
+  addObject({ type: "effect", name: kind === "rain" ? "\uD83C\uDF27\uFE0F Rain Effect" : "\uD83C\uDF0A River Effect", params: { effectData: data }, x: 640, y: 360, scale: 1, rot: 0, flip: false, op: 1, start: st, dur: Math.max(0.2, scene().duration - st) });
+  setNote(kind === "rain" ? "\uD83C\uDF27\uFE0F Rain effect added to timeline as a layer!" : "\uD83C\uDF0A River effect added to timeline as a layer!");
 }
 function selectTool(id) {
   ssSet(SS_KEYS.view, TOOL_VIEW_IDS[id] || id);
