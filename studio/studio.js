@@ -99,6 +99,7 @@ const ssSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else
 const ssGetJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
 const ssSetJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const TOOL_VIEW_IDS = { character: "character_studio", assets: "asset_library", ik: "anim_ik" };
+const SS_CINEMA_URL = "https://www.gotocinema.net"; // Cinema tool: external site (spec: id "movie", isExternal) — one place to change the destination
 const proGateMode = () => (ssGet(SS_KEYS.gateMode) === "current" ? "current" : "spec"); // owner decision 2026-12-01: spec Pro-gate is the default
 function projectIdFor(name, list) {
   const l = list || ssGetJ(SS_KEYS.projList, []);
@@ -2239,7 +2240,7 @@ const PANELS = {
     <button class="btn btn-accent panel-btn" id="tutAddBtn" type="button">Add Tutorial Video</button>` : ""}
     ${note("Lessons with a video link play right here; the rest are on the way.")}`; },
   cinema: () => `<h4>Cinema</h4>
-    <p class="panel-sub">Watch Ss Animation cartoons on YouTube.</p>
+    <p class="panel-sub">Cinema is an external site — it opens in a new tab.</p>
     <button class="btn btn-accent panel-btn" id="openCinemaBtn" type="button">Open Cinema</button>`
 };
 /* ---------------- Starter audio library (synthesised, stored as assets) ---------------- */
@@ -2441,7 +2442,7 @@ function wirePanel() {
     setNote(`"${title}" added to the Tutorial list.`);
     selectTool("tutorial");
   });
-  const oc = $("#openCinemaBtn"); if (oc) oc.addEventListener("click", () => openModal("#cinemaModal"));
+  const oc = $("#openCinemaBtn"); if (oc) oc.addEventListener("click", () => window.open(SS_CINEMA_URL, "_blank", "noopener"));
   const rb = $("#recordBtn");
   if (rb) rb.addEventListener("click", async () => {
     if (mediaRec && mediaRec.state === "recording") { mediaRec.stop(); rb.textContent = "● Record Voice"; return; }
@@ -2810,10 +2811,10 @@ function fxSendToTimeline(kind) {
   setNote(kind === "rain" ? "\uD83C\uDF27\uFE0F Rain effect added to timeline as a layer!" : "\uD83C\uDF0A River effect added to timeline as a layer!");
 }
 function selectTool(id) {
+  if (id === "cinema") { window.open(SS_CINEMA_URL, "_blank", "noopener"); setNote("Cinema opens in a new tab."); return; }
   ssSet(SS_KEYS.view, TOOL_VIEW_IDS[id] || id);
   if (id === "eraser") { showEraserPanel(); return; }
   parkEraser();
-  if (id === "cinema") { openModal("#cinemaModal"); return; }
   if (id === "studio") {
     try {
       if (proGateMode() === "spec" && !isPro() && !(fb && fb.user && fb.user.email === OWNER_EMAIL)) {
