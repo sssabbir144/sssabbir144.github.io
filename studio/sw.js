@@ -1,10 +1,10 @@
 /* Ss Animation — service worker (offline-first for the studio only).
    Scope is limited to /studio/ by this file's location. */
-const CACHE = "ssanim-studio-v72";
+const CACHE = "ssanim-studio-v73";
 const ASSETS = [
   "./",
   "./index.html",
-  "./studio.css?v=39",
+  "./studio.css?v=40",
   "./studio.js?v=53",
   "./icon.svg", "./icon-192.png?v=5", "./icon-512.png?v=5", "./icon-maskable-512.png?v=5", "./apple-touch-icon.png", "./logo-badge.svg?v=1", "./logo-bordered-1200.png",
   "./manifest.webmanifest", "./login-design.webp?v=2", "./dashboard-banner.webp?v=2", "./banner-poster.webp?v=2",
