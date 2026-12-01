@@ -3439,6 +3439,38 @@ const homeAssetsBtn = $("#homeAssetsBtn"); if (homeAssetsBtn) homeAssetsBtn.addE
 const homePackagesBtn = $("#homePackagesBtn"); if (homePackagesBtn) homePackagesBtn.addEventListener("click", () => openPro());
 const homeAdminBtn = $("#homeAdminBtn"); if (homeAdminBtn) homeAdminBtn.addEventListener("click", () => { const s = $("#adminUsersSection"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); });
 const homeMenuBtn = $("#homeMenuBtn"); if (homeMenuBtn) homeMenuBtn.addEventListener("click", () => { const av = $("#dashAvatar"); if (av) { av.scrollIntoView({ behavior: "smooth", block: "center" }); av.click(); } });
+/* H2: tool cards — each goes to the tool's real destination (Cinema keeps its own behaviour: external tab, no view switch) */
+const homeToolSprite = $("#homeToolSprite"); if (homeToolSprite) homeToolSprite.addEventListener("click", () => goToolFromHome("sprite"));
+const homeToolSounds = $("#homeToolSounds"); if (homeToolSounds) homeToolSounds.addEventListener("click", () => goToolFromHome("sounds"));
+const homeToolIk = $("#homeToolIk"); if (homeToolIk) homeToolIk.addEventListener("click", () => goToolFromHome("ik"));
+const homeToolTutorial = $("#homeToolTutorial"); if (homeToolTutorial) homeToolTutorial.addEventListener("click", () => goToolFromHome("tutorial"));
+const homeToolCinema = $("#homeToolCinema"); if (homeToolCinema) homeToolCinema.addEventListener("click", () => selectTool("cinema"));
+/* H2: recent projects — dark cards mirroring the dashboard grid's newest projects; a card click replays that project's own Open button, so the real open flow (incl. cloud restore) is reused exactly */
+function renderHomeRecent() {
+  const sec = $("#homeRecentSection"), box = $("#homeRecentList"), grid = $("#projList");
+  if (!sec || !box || !grid) return;
+  const cards = $$(".proj-card", grid).slice(0, 3);
+  box.innerHTML = "";
+  cards.forEach(c => {
+    const nameEl = c.querySelector(".pc-name");
+    const name = nameEl ? nameEl.textContent : "";
+    if (!name) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "home-recent-card";
+    const n = document.createElement("span"); n.className = "hrc-name"; n.textContent = name;
+    const o = document.createElement("span"); o.className = "hrc-open"; o.textContent = "Open \u203a";
+    b.appendChild(n); b.appendChild(o);
+    b.addEventListener("click", () => {
+      const openBtn = c.querySelector("[data-dash-open]") || c.querySelector(".cloud-open");
+      if (openBtn) openBtn.click();
+    });
+    box.appendChild(b);
+  });
+  sec.hidden = !box.children.length;
+}
+const homeProjListEl = $("#projList");
+if (homeProjListEl) new MutationObserver(() => renderHomeRecent()).observe(homeProjListEl, { childList: true });
+renderHomeRecent();
 
 const adminUsersLoadBtn = $("#adminUsersLoad");
 if (adminUsersLoadBtn) adminUsersLoadBtn.addEventListener("click", loadAdminUsers);
