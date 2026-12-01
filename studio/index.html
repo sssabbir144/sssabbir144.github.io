@@ -162,6 +162,18 @@
         <button class="btn btn-panel" id="adminPayHistoryLoad" type="button">Load History</button>
         <div id="adminPayHistory" style="margin-top:10px"></div>
       </section>
+      <section id="adminBlockedSection" hidden aria-label="Blocked Gmails (admin)" style="margin:18px 0">
+        <h3 style="margin:0 0 4px">Blocked Gmails <span class="dash-badge">ADMIN</span></h3>
+        <p class="panel-sub">A blocked Gmail cannot sign in on any device until you unblock it. The sign-in gate checks this list first.</p>
+        <label class="field">Gmail address
+          <input id="adminBlockEmail" type="email" placeholder="name@gmail.com" autocomplete="off">
+        </label>
+        <div class="admin-user-actions" style="margin-top:8px">
+          <button class="btn btn-panel" id="adminBlockAdd" type="button">Block Gmail</button>
+          <button class="btn btn-panel" id="adminBlockedLoad" type="button">Load Blocked List</button>
+        </div>
+        <div id="adminBlockedList" style="margin-top:10px"></div>
+      </section>
       <div id="projList"></div>
     </div>
 
@@ -306,7 +318,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.18.0</div>
+    <div class="app-version" aria-hidden="true">v1.19.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -584,6 +596,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=70"></script>
+<script src="studio.js?v=71"></script>
 </body>
 </html>

@@ -3268,12 +3268,14 @@ async function flushPaymentQueue() {
 }
 const payNumEl = $("#payNumber"); if (payNumEl) payNumEl.textContent = SS_PAYMENT_NUMBER;
 let accountDisabled = false;
+let blockedNotice = false;
 
 /* ---------------- Admin: payment requests ---------------- */
 function refreshAdminPayVisibility() {
   const on = !!(fb && fb.user && fb.user.email === OWNER_EMAIL);
   const s = $("#adminPaySection"); if (s) s.hidden = !on;
   const u = $("#adminUsersSection"); if (u) u.hidden = !on;
+  const b = $("#adminBlockedSection"); if (b) b.hidden = !on;
 }
 function fmtDate(ms) {
   if (!ms) return "";
@@ -3428,6 +3430,56 @@ async function loadAdminUsers() {
 }
 const adminUsersLoadBtn = $("#adminUsersLoad");
 if (adminUsersLoadBtn) adminUsersLoadBtn.addEventListener("click", loadAdminUsers);
+
+/* ---------------- Admin: blocked Gmails ---------------- */
+async function loadAdminBlocked() {
+  const list = $("#adminBlockedList"); if (!list || !fb || !fb.user) return;
+  list.innerHTML = "";
+  const note = document.createElement("p"); note.className = "panel-sub"; note.textContent = "Loading…"; list.appendChild(note);
+  try {
+    const { collection, getDocs, doc, deleteDoc } = fb.fsM;
+    const snap = await getDocs(collection(fb.db, "blocked"));
+    const rows = [];
+    snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.blockedAt || 0) - (a.blockedAt || 0));
+    list.innerHTML = "";
+    if (!rows.length) { note.textContent = "No blocked Gmails."; list.appendChild(note); return; }
+    for (const r of rows) {
+      const email = r.email || r.id;
+      const row = document.createElement("div"); row.className = "admin-pay-row";
+      const info = document.createElement("div"); info.className = "admin-pay-info";
+      const l1 = document.createElement("strong"); l1.textContent = email;
+      const l2 = document.createElement("span"); l2.textContent = r.blockedAt ? "Blocked " + fmtDate(r.blockedAt) : "";
+      info.appendChild(l1); info.appendChild(document.createElement("br")); info.appendChild(l2);
+      const un = document.createElement("button"); un.type = "button"; un.className = "btn btn-panel"; un.textContent = "Unblock";
+      un.addEventListener("click", async () => {
+        un.disabled = true;
+        try { await deleteDoc(doc(fb.db, "blocked", email)); setNote(`${email} unblocked.`); loadAdminBlocked(); }
+        catch { un.disabled = false; setNote("Could not unblock — check the connection and Firestore rules."); }
+      });
+      row.appendChild(info); row.appendChild(un);
+      list.appendChild(row);
+    }
+  } catch { note.textContent = "Could not load the blocked list — check the connection and Firestore rules."; list.appendChild(note); }
+}
+const adminBlockedLoadBtn = $("#adminBlockedLoad");
+if (adminBlockedLoadBtn) adminBlockedLoadBtn.addEventListener("click", loadAdminBlocked);
+const adminBlockAddBtn = $("#adminBlockAdd");
+if (adminBlockAddBtn) adminBlockAddBtn.addEventListener("click", async () => {
+  const input = $("#adminBlockEmail"); if (!input || !fb || !fb.user) return;
+  const email = (input.value || "").trim().toLowerCase();
+  if (!email || !email.includes("@")) { setNote("Enter a valid Gmail address to block."); return; }
+  if (email === OWNER_EMAIL) { setNote("The owner account cannot be blocked."); return; }
+  adminBlockAddBtn.disabled = true;
+  try {
+    const { doc, setDoc } = fb.fsM;
+    await setDoc(doc(fb.db, "blocked", email), { email, blockedAt: Date.now(), viaAdmin: true });
+    input.value = "";
+    setNote(`${email} blocked.`);
+    loadAdminBlocked();
+  } catch { setNote("Could not block — check the connection and Firestore rules."); }
+  adminBlockAddBtn.disabled = false;
+});
 
 /* ---------------- Eraser PhotoEditor (real engine) ---------------- */
 const er = { tool: "eraser", drawing: false, sel: null, lasso: [], last: null, has: false };
@@ -4145,8 +4197,15 @@ function personalize(user) {
   if (me) me.textContent = user.email || "";
 }
 async function onUser(user) {
-  if (!user) { if (fb) fb.user = null; refreshAdminPayVisibility(); ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(""); showGate(); return; }
+  if (!user) { if (fb) fb.user = null; refreshAdminPayVisibility(); ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(blockedNotice ? "This account has been blocked. Please contact support." : ""); blockedNotice = false; showGate(); return; }
   fb.user = user;
+  if (user.email && user.email !== OWNER_EMAIL) {
+    try {
+      const { doc, getDoc } = fb.fsM;
+      const bsnap = await getDoc(doc(fb.db, "blocked", user.email));
+      if (bsnap.exists()) { blockedNotice = true; await signOutUser(); return; }
+    } catch { /* blocked list unreadable (rules pending) — fail open */ }
+  }
   refreshAdminPayVisibility();
   const wantPage = ssGet(SS_KEYS.page), wantProj = ssGet(SS_KEYS.openedProj);
   dismissGate();
