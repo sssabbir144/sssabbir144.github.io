@@ -247,13 +247,14 @@
             <button class="tl-btn tl-play" id="playBtn" type="button" title="Play">▶</button>
             <button class="tl-btn" id="fwd5Btn" type="button" title="Forward 5 seconds">↻ 5</button>
             <span class="time-display" id="timeDisplay">00:00 / 02:00</span>
+            <span class="time-display" id="frameDisplay">Frame 0 / 0</span>
           </div>
           <div class="tp-group tp-right">
             <button class="tl-btn" id="handBtn" type="button" title="Hand tool — drag to pan the stage">✋</button>
-            <span class="zoom-pill"><button class="tl-btn" id="stageZoomOut" type="button" title="Zoom stage out">🔍−</button><button class="tl-btn" id="stageZoomIn" type="button" title="Zoom stage in">🔍+</button></span>
+            <span class="zoom-pill"><button class="tl-btn" id="stageZoomOut" type="button" title="Zoom out">🔍−</button><button class="tl-btn" id="stageZoomIn" type="button" title="Zoom in">🔍+</button><button class="tl-btn" id="stageFitBtn" type="button" title="Fit to screen">⤢</button></span>
             <button class="tl-btn" id="tlCollapseBtn" type="button" title="Collapse timeline">⌃</button>
-            <button class="tl-btn" id="undoBtn" type="button" title="Undo">↩</button>
-            <button class="tl-btn" id="redoBtn" type="button" title="Redo">↪</button>
+            <button class="tl-btn" id="undoBtn" type="button" title="Undo action (Ctrl+Z)">↩</button>
+            <button class="tl-btn" id="redoBtn" type="button" title="Redo action (Ctrl+Y)">↪</button>
             <button class="tl-btn" id="stageFsBtn" type="button" title="Full screen canvas">⛶</button>
           </div>
         </div>
@@ -287,7 +288,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.4.0</div>
+    <div class="app-version" aria-hidden="true">v1.5.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -551,6 +552,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=54"></script>
+<script src="studio.js?v=55"></script>
 </body>
 </html>

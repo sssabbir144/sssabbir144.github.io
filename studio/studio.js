@@ -91,7 +91,8 @@ const SS_KEYS = {
   page: "SS_CURRENT_PAGE", view: "SS_MAIN_VIEW", projList: "SS_ANIMATION_PROJECTS_LIST_V1",
   activeProj: "SS_ANIMATION_ACTIVE_PROJECT_ID_V1", openedProj: "SS_STUDIO_OPENED_PROJECT_ID",
   profile: "SS_ANIMATION_USER_PROFILE_V1", navState: "SS_WORKSPACE_NAV_STATE_V1",
-  easyMode: "SS_STUDIO_EASY_MODE", gateMode: "SS_PRO_GATE_MODE", payPending: "SS_PAYMENT_PENDING_V1"
+  easyMode: "SS_STUDIO_EASY_MODE", gateMode: "SS_PRO_GATE_MODE", payPending: "SS_PAYMENT_PENDING_V1",
+  liveTracks: "SS_LIVE_TIMELINE_TRACKS_V1", tlPos: "SS_TIMELINE_POSITION_V1"
 };
 const ssGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const ssSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } };
@@ -1243,6 +1244,13 @@ function drawPlayhead() {
   const x = TL_PAD + LABEL_W + playT * pxPerSec();
   const ph = $("#playhead"); if (ph) ph.style.left = x + "px";
   $("#timeDisplay").textContent = `${fmt(globalT())} / ${fmt(totalDur())}`;
+  const fdEl = $("#frameDisplay");
+  if (fdEl) fdEl.textContent = `Frame ${Math.round(globalT() * 30)} / ${Math.round(totalDur() * 30)}`;
+  const nowMs = performance.now();
+  if (!playing || nowMs - (drawPlayhead._pt || 0) > 600) {
+    drawPlayhead._pt = nowMs;
+    try { if (savedName) ssSetJ(SS_KEYS.tlPos, { project: projectIdFor(savedName), scene: curScene, t: Math.round(playT * 100) / 100 }); } catch { }
+  }
   syncIkUI(); if (!playing) renderKeyBar();
 }
 function renderScenes() {
@@ -1397,6 +1405,13 @@ function renderTracks() {
   const sc = scene();
   renderRuler();
   const pps = pxPerSec();
+  try {
+    const lt = [];
+    if (sc.bgAsset || sc.bgVideoAsset || sc.bg) lt.push({ type: "background", name: "Background", colorClass: "lime" });
+    for (const o of sc.objects) { const c = clipOf(o, sc); const it = { type: o.type, name: o.name, start: c.start, duration: c.dur }; if (o.type === "audio") it.colorClass = "purple"; lt.push(it); }
+    if (sc.voiceAssetId) lt.push({ type: "audio", name: "Audio Track", colorClass: "purple" });
+    ssSetJ(SS_KEYS.liveTracks, lt);
+  } catch { }
   renderCamRow(wrap, sc);
   if (!sc.objects.length && !(sc.audio || []).length && !sc.voiceAssetId) {
     const e = document.createElement("div");
@@ -1479,7 +1494,7 @@ function renderTracks() {
     const vc = document.createElement("div");
     vc.className = "clip clip-voice";
     positionClip(vc, 0, sc.duration);
-    vc.innerHTML = `<span class="clip-name">🔊 Voice clip — plays with this scene</span>`;
+    vc.innerHTML = `<span class="clip-name">🔊 Audio Track — plays with this scene</span>`;
     vlane.appendChild(vc);
     attachWave(vc, "voice-" + sc.voiceAssetId, async () => { if (memBlobs[sc.voiceAssetId]) return memBlobs[sc.voiceAssetId]; try { const rec = await idbGet("assets", sc.voiceAssetId); return rec && rec.blob ? rec.blob : null; } catch { return null; } });
   }
@@ -1673,6 +1688,8 @@ function applyStageZoom() {
 }
 $("#stageZoomOut").addEventListener("click", () => { sliderZoom = clamp(Math.round((sliderZoom - 0.1) * 10) / 10, 0.5, 1.5); applyStageZoom(); setNote(`Stage zoom ${Math.round(sliderZoom * 100)}%.`); });
 $("#stageZoomIn").addEventListener("click", () => { sliderZoom = clamp(Math.round((sliderZoom + 0.1) * 10) / 10, 0.5, 1.5); applyStageZoom(); setNote(`Stage zoom ${Math.round(sliderZoom * 100)}%.`); });
+const fitB = $("#stageFitBtn");
+if (fitB) fitB.addEventListener("click", () => { sliderZoom = 1; panX = 0; panY = 0; applyStageZoom(); setNote("Stage fit to screen."); });
 $("#tlZoomOut").addEventListener("click", () => { tlZoomPct = clamp(tlZoomPct - 10, 10, 100); $("#tlZoomVal").textContent = tlZoomPct + "%"; renderTracks(); });
 $("#tlZoomIn").addEventListener("click", () => { tlZoomPct = clamp(tlZoomPct + 10, 10, 100); $("#tlZoomVal").textContent = tlZoomPct + "%"; renderTracks(); });
 $("#handBtn").addEventListener("click", () => { handMode = !handMode; if (!handMode) { panX = 0; panY = 0; applyStageZoom(); } $("#handBtn").classList.toggle("active", handMode); setNote(handMode ? "Hand tool on — drag the stage to pan the view." : "Hand tool off — view centred again."); });
@@ -1734,6 +1751,13 @@ async function loadProject(name) {
   savedName = name;
   markActiveProject(name);
   curScene = 0; selId = null; playT = 0;
+  try {
+    const pos = ssGetJ(SS_KEYS.tlPos, null);
+    if (pos && pos.project === projectIdFor(name) && Array.isArray(project.scenes) && project.scenes.length) {
+      curScene = Math.min(Math.max(0, pos.scene || 0), project.scenes.length - 1);
+      playT = Math.min(Math.max(0, pos.t || 0), (project.scenes[curScene] || {}).duration || 0);
+    }
+  } catch { }
   Object.keys(imgCache).forEach(k => delete imgCache[k]);
   $("#projectName").value = project.name;
   history = []; hIdx = -1; pushHistory();
