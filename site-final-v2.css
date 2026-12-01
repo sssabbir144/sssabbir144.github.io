@@ -439,6 +439,37 @@ span.soc { cursor: default; }
 .moral-box { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 1.6rem; }
 .moral-box p { color: var(--muted); }
 .moral-box h3 { color: #ffffff; margin-top: 1.4rem; }
+/* ---------- Mobile header fit (owner order, 2026-12-01): the whole top row, fully visible ---------- */
+@media (max-width: 600px) {
+  .nav-inner { gap: .45rem; padding-left: 3vw; padding-right: 3vw; }
+  .brand-badge { font-size: .92rem; padding: .14rem .45rem; }
+  .app-store-btn { font-size: .7rem; padding: .42rem .62rem; gap: .3rem; }
+  .app-store-btn svg { width: 12px; height: 12px; }
+  .nav-toggle { width: 34px; height: 34px; }
+  .nav-toggle span { left: 7px; right: 7px; }
+  .nav-toggle span:first-child { top: 9px; }
+  .nav-toggle span:nth-child(2) { top: 16px; }
+  .nav-toggle span:last-child { top: 23px; }
+  .topics-btn { padding: .45rem; }
+  .topics-btn svg { width: 18px; height: 18px; }
+  .icon-btn { width: 34px; height: 34px; }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .nav-icons { gap: 0; }
+  /* Sub-pages: the nav links take their own full-width row inside the header,
+     so every item stays fully visible and level — nothing is cut off. */
+  .nav-inner:has(.pnav-links) { flex-wrap: wrap; height: auto; min-height: var(--nav-h); padding-top: .45rem; padding-bottom: .5rem; row-gap: .35rem; }
+  .pnav-links { order: 3; flex: 1 1 100%; margin-left: 0; justify-content: space-between; gap: .4rem; }
+  .pnav-links a, .pnav-share { font-size: .78rem; white-space: nowrap; }
+  .pnav-links a:first-child { display: block; }
+  .pnav-links a[href="ss-apps.html"] { display: block; }
+  body:has(.pnav-links) .page-main { padding-top: calc(var(--nav-h) + 2.35rem); }
+}
+@media (max-width: 360px) {
+  .brand-badge { font-size: .85rem; padding: .13rem .4rem; }
+  .app-store-btn { font-size: .66rem; padding: .4rem .55rem; }
+  .icon-btn { width: 32px; height: 32px; }
+  .pnav-links a, .pnav-share { font-size: .72rem; }
+}
 @media print {
   .nav, .footer, .pnav-share, .sheet-actions, .story-actions, #more, #contact-strip { display: none !important; }
   body { background: #ffffff; }
