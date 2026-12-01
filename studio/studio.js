@@ -300,108 +300,199 @@ function paintBG(ctx, kind) {
 }
 
 /* ---------------- Character painter (part-based factory) ---------------- */
+/* ---------------- Character rig (REA Character Studio, spec §5) ---------------- */
+const RIG_PARTS = [
+  ["backhair", "Back Hair"], ["legL_thigh", "Left Thigh"], ["legL_calf", "Left Calf"], ["legL_shoe", "Left Shoe"],
+  ["legR_thigh", "Right Thigh"], ["legR_calf", "Right Calf"], ["legR_shoe", "Right Shoe"],
+  ["skirt", "Skirt"], ["armL_upper", "Left Arm"], ["armL_fore", "Left Forearm"], ["armL_palm", "Left Palm"],
+  ["armR_upper", "Right Arm"], ["armR_fore", "Right Forearm"], ["armR_palm", "Right Palm"],
+  ["torso", "Torso"], ["headbase", "Head"], ["eyeL", "Left Eye"], ["eyeR", "Right Eye"],
+  ["browL", "Left Eyebrow"], ["browR", "Right Eyebrow"], ["lips", "Lips"], ["hair", "Hair"],
+  ["extra_glasses", "Glasses"], ["extra_cap", "Cap"], ["extra_beard", "Beard"], ["extra_star", "Star Badge"]
+];
+const RIG_DEFAULT_OFF = { browL: 1, browR: 1, extra_glasses: 1, extra_cap: 1, extra_beard: 1, extra_star: 1 };
+const RIG_JOINTS = [["neck", "Neck (Head)"], ["pelvis", "Pelvis (Torso)"], ["lShoulder", "L Shoulder"], ["rShoulder", "R Shoulder"], ["lElbow", "L Elbow"], ["rElbow", "R Elbow"], ["lWrist", "L Wrist"], ["rWrist", "R Wrist"], ["lHip", "L Hip"], ["rHip", "R Hip"], ["lKnee", "L Knee"], ["rKnee", "R Knee"]];
+function defaultRig() {
+  return {
+    mode: "easy", fullLayer: false,
+    layers: RIG_PARTS.map(([id]) => ({ id, visible: !RIG_DEFAULT_OFF[id], locked: false, deleted: false })),
+    joints: { neck: 0, pelvis: 0, lShoulder: 0, rShoulder: 0, lElbow: 0, rElbow: 0, lWrist: 0, rWrist: 0, lHip: 0, rHip: 0, lKnee: 0, rKnee: 0 },
+    viseme: "rest", jaw: 0, jawMark: false, lookBehind: false, headX: 0, headY: 0,
+    flip: false, pan: { x: 0, y: 0 }, watermark: null, wmVisible: true, added: []
+  };
+}
+function rigLayerState(rig, id) {
+  if (!rig || !rig.layers) return { visible: !RIG_DEFAULT_OFF[id], deleted: false };
+  if (rig.fullLayer) return { visible: true, deleted: false };
+  return rig.layers.find(l => l.id === id) || { visible: !RIG_DEFAULT_OFF[id], deleted: false };
+}
+const CUSTOM_RIGS = {};
+function presetRig(name) { try { return ssGetJ("SS_PRESET_RIGS_V1", {})[name] || null; } catch { return null; } }
+function savePresetRig(name, rig) { const m = ssGetJ("SS_PRESET_RIGS_V1", {}); m[name] = rig; ssSetJ("SS_PRESET_RIGS_V1", m); }
+function charTier(name) { return ssGetJ("SS_CHAR_TIERS_V1", {})[name] === "pro" ? "pro" : "free"; }
+
 function drawChar(ctx, o, ev) {
   const p = o.params;
+  const R = ev.rig || p.rig || null;
+  const J = R && R.joints ? R.joints : null;
+  const rad = d => (d || 0) * Math.PI / 180;
+  const on = id => { const s = rigLayerState(R, id); return s.visible && !s.deleted; };
+  const added = (R && R.added) || [];
   ctx.save();
   ctx.translate(ev.x, ev.y);
   ctx.rotate(ev.rot * Math.PI / 180);
-  ctx.scale(ev.scale * (o.flip ? -1 : 1), ev.scale);
+  ctx.scale(ev.scale * ((o.flip || (R && R.flip)) ? -1 : 1), ev.scale);
   ctx.globalAlpha = ev.op;
   if (ev.lean) ctx.rotate(ev.lean);
-  // legs + shoes (hip-pivot swing — walk cycles for sprite packs)
+  if (J && J.pelvis) ctx.rotate(rad(J.pelvis));
   const sw = ev.swing || 0;
   const swL = ev.swingLeg !== undefined ? ev.swingLeg : sw;
   const swA = ev.swingArm !== undefined ? ev.swingArm : sw * 0.8;
-  const leg = (hx, a) => {
-    ctx.save(); ctx.translate(hx, 42); ctx.rotate(a);
-    ctx.fillStyle = p.pants; ctx.fillRect(-19, 0, 38, 103);
-    ctx.fillStyle = "#26221f"; ctx.fillRect(-24, 100, 48, 16);
-    ctx.restore();
+  const hipL = J ? rad(J.lHip) : swL, hipR = J ? rad(J.rHip) : -swL;
+  const kneeL = J ? rad(J.lKnee) : 0, kneeR = J ? rad(J.rKnee) : 0;
+  const shL = J ? rad(J.lShoulder) : -swA, shR = J ? rad(J.rShoulder) : swA;
+  const elL = J ? rad(J.lElbow) : 0, elR = J ? rad(J.rElbow) : 0;
+  const wrL = J ? rad(J.lWrist) : 0, wrR = J ? rad(J.rWrist) : 0;
+  const legDraw = (hx, hip, knee, side) => {
+    ctx.save(); ctx.translate(hx, 42); ctx.rotate(hip);
+    if (on("leg" + side + "_thigh")) { ctx.fillStyle = p.pants; ctx.fillRect(-19, 0, 38, 56); }
+    ctx.save(); ctx.translate(0, 56); ctx.rotate(knee);
+    if (on("leg" + side + "_calf")) { ctx.fillStyle = p.pants; ctx.fillRect(-17, 0, 34, 47); }
+    if (on("leg" + side + "_shoe")) { ctx.fillStyle = "#26221f"; ctx.fillRect(-24, 44, 48, 16); }
+    ctx.restore(); ctx.restore();
   };
-  leg(-33, swL); leg(33, -swL);
-  // skirt
-  if (p.skirt) { ctx.fillStyle = p.shirt; ctx.beginPath(); ctx.moveTo(-58, 30); ctx.lineTo(58, 30); ctx.lineTo(76, 95); ctx.lineTo(-76, 95); ctx.fill(); }
-  // arms (shoulder-pivot swing, opposite to the legs)
-  const arm = (sx, a) => {
-    ctx.save(); ctx.translate(sx, -58); ctx.rotate(a);
-    ctx.fillStyle = p.shirt; ctx.fillRect(-13, 0, 26, 92);
-    ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 2; ctx.strokeRect(-13, 0, 26, 92);
-    ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, 100, 13, 0, 7); ctx.fill();
-    ctx.restore();
+  const armDraw = (sx, sh, el, wr, side) => {
+    ctx.save(); ctx.translate(sx, -58); ctx.rotate(sh);
+    if (on("arm" + side + "_upper")) {
+      ctx.fillStyle = p.shirt; ctx.fillRect(-13, 0, 26, 50);
+      ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 2; ctx.strokeRect(-13, 0, 26, 50);
+    }
+    ctx.save(); ctx.translate(0, 50); ctx.rotate(el);
+    if (on("arm" + side + "_fore")) { ctx.fillStyle = p.shirt; ctx.fillRect(-11, 0, 22, 44); }
+    if (on("arm" + side + "_palm")) {
+      ctx.save(); ctx.translate(0, 50); ctx.rotate(wr);
+      ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore(); ctx.restore();
   };
-  arm(-71, -swA); arm(71, swA);
-  // torso
-  ctx.fillStyle = p.shirt;
-  ctx.beginPath(); ctx.roundRect(-60, -70, 120, 122, 18); ctx.fill();
-  // head group (IK head tilt pivots at the neck)
+  legDraw(-33, hipL, kneeL, "L"); legDraw(33, hipR, kneeR, "R");
+  if (p.skirt && on("skirt")) { ctx.fillStyle = p.shirt; ctx.beginPath(); ctx.moveTo(-58, 30); ctx.lineTo(58, 30); ctx.lineTo(76, 95); ctx.lineTo(-76, 95); ctx.fill(); }
+  armDraw(-71, shL, elL, wrL, "L"); armDraw(71, shR, elR, wrR, "R");
+  if (on("torso")) {
+    ctx.fillStyle = p.shirt;
+    ctx.beginPath(); ctx.roundRect(-60, -70, 120, 122, 18); ctx.fill();
+  }
+  if (on("extra_star") && added.includes("extra_star")) {
+    ctx.fillStyle = "#f5c518"; ctx.strokeStyle = "#26221f"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 7 : 16, px = Math.cos(a) * r, py = -30 + Math.sin(a) * r; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // head group (neck joint pivots at the neck)
   ctx.save();
-  ctx.translate(0, -70); ctx.rotate(ev.headTilt || 0); ctx.translate(0, 70);
-  // head
-  ctx.fillStyle = p.skin;
-  ctx.beginPath(); ctx.arc(0, -118, 52, 0, 7); ctx.fill();
-  // ears
-  ctx.beginPath(); ctx.arc(-52, -116, 10, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(52, -116, 10, 0, 7); ctx.fill();
-  // hair by style
-  ctx.fillStyle = p.hair;
-  if (p.hairStyle === "long") {
-    ctx.fillRect(-58, -168, 116, 128);
-    ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, -112, 47, 0, 7); ctx.fill();
-    ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(0, -152, 50, Math.PI, 0); ctx.fill();
-  } else if (p.hairStyle === "bun") {
-    ctx.beginPath(); ctx.arc(0, -176, 16, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -148, 52, Math.PI, 0); ctx.fill();
-  } else if (p.hairStyle === "cap") {
-    ctx.fillStyle = p.cap || "#24457a";
-    ctx.beginPath(); ctx.arc(0, -140, 54, Math.PI, 0); ctx.fill();
-    ctx.fillRect(-54, -142, 108, 10);
-    ctx.fillStyle = "#f5c518"; ctx.beginPath(); ctx.arc(0, -152, 9, 0, 7); ctx.fill();
-  } else if (p.hairStyle === "tuft") {
-    ctx.beginPath(); ctx.arc(-10, -166, 10, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(8, -168, 8, 0, 7); ctx.fill();
-  } else { // sweep / short
-    ctx.beginPath(); ctx.arc(0, -146, 52, Math.PI, 0); ctx.fill();
-    if (p.hairStyle === "sweep") { ctx.beginPath(); ctx.ellipse(14, -158, 44, 20, -0.25, 0, 7); ctx.fill(); }
+  ctx.translate(0, -70); ctx.rotate((ev.headTilt || 0) + (J ? rad(J.neck) : 0)); ctx.translate(0, 70);
+  if (R) ctx.translate(R.headX || 0, R.headY || 0);
+  const behind = !!(R && R.lookBehind);
+  if (on("headbase")) {
+    ctx.fillStyle = p.skin;
+    ctx.beginPath(); ctx.arc(0, -118, 52, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(-52, -116, 10, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(52, -116, 10, 0, 7); ctx.fill();
   }
-  // face (eyes + mouth variants; defaults keep the classic look)
-  ctx.fillStyle = "#26221f"; ctx.strokeStyle = "#26221f";
-  const eyeStyle = p.eyes || "round";
-  if (eyeStyle === "happy") {
-    ctx.lineWidth = 4; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.arc(-18, -114, 7, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
-    ctx.beginPath(); ctx.arc(18, -114, 7, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
-  } else if (eyeStyle === "sleepy") {
-    ctx.lineWidth = 4; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(-25, -118); ctx.lineTo(-11, -118); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(11, -118); ctx.lineTo(25, -118); ctx.stroke();
+  if (behind) {
+    if (on("hair")) {
+      ctx.fillStyle = p.hair;
+      ctx.beginPath(); ctx.arc(0, -118, 53, 0, 7); ctx.fill();
+      if (p.hairStyle === "bun") { ctx.beginPath(); ctx.arc(0, -176, 16, 0, 7); ctx.fill(); }
+      if (p.hairStyle === "long") ctx.fillRect(-58, -168, 116, 128);
+      if (p.hairStyle === "tuft") { ctx.beginPath(); ctx.arc(-10, -166, 10, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(8, -168, 8, 0, 7); ctx.fill(); }
+    }
   } else {
-    ctx.beginPath(); ctx.arc(-18, -118, 5.5, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(18, -118, 5.5, 0, 7); ctx.fill();
+    ctx.fillStyle = p.hair;
+    if (p.hairStyle === "long" && on("backhair")) {
+      ctx.fillRect(-58, -168, 116, 128);
+      ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, -112, 47, 0, 7); ctx.fill();
+      ctx.fillStyle = p.hair;
+    }
+    const eyeStyle = p.eyes || "round";
+    const eyeDraw = (cx, side) => {
+      if (!on("eye" + side)) return;
+      ctx.fillStyle = "#26221f"; ctx.strokeStyle = "#26221f";
+      if (eyeStyle === "happy") {
+        ctx.lineWidth = 4; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(cx, -114, 7, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+      } else if (eyeStyle === "sleepy") {
+        ctx.lineWidth = 4; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(cx - 7, -118); ctx.lineTo(cx + 7, -118); ctx.stroke();
+      } else { ctx.beginPath(); ctx.arc(cx, -118, 5.5, 0, 7); ctx.fill(); }
+    };
+    eyeDraw(-18, "L"); eyeDraw(18, "R");
+    ctx.strokeStyle = p.hair; ctx.lineWidth = 4; ctx.lineCap = "round";
+    if (on("browL")) { ctx.beginPath(); ctx.arc(-18, -126, 8, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke(); }
+    if (on("browR")) { ctx.beginPath(); ctx.arc(18, -126, 8, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke(); }
+    // lips (mouth style, or viseme when the rig is talking)
+    if (on("lips")) {
+      ctx.fillStyle = "#26221f"; ctx.strokeStyle = "#26221f";
+      const jawOff = R && R.jawMark ? (R.jaw || 0) * 7 : 0;
+      const my = -100 + jawOff;
+      const vis = R && R.viseme ? R.viseme : "rest";
+      if (vis !== "rest") {
+        if (vis === "a") { ctx.beginPath(); ctx.ellipse(0, my + 2, 10, 13, 0, 0, 7); ctx.fill(); }
+        else if (vis === "o") { ctx.beginPath(); ctx.ellipse(0, my + 1, 7, 9, 0, 0, 7); ctx.fill(); }
+        else if (vis === "u") { ctx.beginPath(); ctx.arc(0, my + 1, 4.5, 0, 7); ctx.fill(); }
+        else if (vis === "e") { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, my - 4, 17, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
+        else if (vis === "i") { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, my - 2, 10, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
+        else { ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(-10, my); ctx.lineTo(10, my); ctx.stroke(); }
+      } else {
+        const mouthStyle = p.mouth || "smile";
+        if (mouthStyle === "open") { ctx.beginPath(); ctx.ellipse(0, my, 8, 10, 0, 0, 7); ctx.fill(); }
+        else if (mouthStyle === "flat") { ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(-10, my); ctx.lineTo(10, my); ctx.stroke(); }
+        else { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, my - 2, 15, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+      }
+    }
+    if (on("hair")) {
+      ctx.fillStyle = p.hair;
+      if (p.hairStyle === "long") { ctx.beginPath(); ctx.arc(0, -152, 50, Math.PI, 0); ctx.fill(); }
+      else if (p.hairStyle === "bun") {
+        ctx.beginPath(); ctx.arc(0, -176, 16, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -148, 52, Math.PI, 0); ctx.fill();
+      } else if (p.hairStyle === "cap") {
+        ctx.fillStyle = p.cap || "#24457a";
+        ctx.beginPath(); ctx.arc(0, -140, 54, Math.PI, 0); ctx.fill();
+        ctx.fillRect(-54, -142, 108, 10);
+        ctx.fillStyle = "#f5c518"; ctx.beginPath(); ctx.arc(0, -152, 9, 0, 7); ctx.fill();
+      } else if (p.hairStyle === "tuft") {
+        ctx.beginPath(); ctx.arc(-10, -166, 10, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(8, -168, 8, 0, 7); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(0, -146, 52, Math.PI, 0); ctx.fill();
+        if (p.hairStyle === "sweep") { ctx.beginPath(); ctx.ellipse(14, -158, 44, 20, -0.25, 0, 7); ctx.fill(); }
+      }
+    }
+    if (on("extra_glasses") && ((p.extra || "none") === "glasses" || added.includes("extra_glasses"))) {
+      ctx.lineWidth = 3.5; ctx.strokeStyle = "#26221f";
+      ctx.beginPath(); ctx.arc(-18, -118, 12, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(18, -118, 12, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-6, -118); ctx.lineTo(6, -118); ctx.stroke();
+    }
+    if (on("extra_cap") && ((p.extra || "none") === "cap" || added.includes("extra_cap"))) {
+      ctx.fillStyle = p.cap || "#24457a";
+      ctx.beginPath(); ctx.arc(0, -140, 54, Math.PI, 0); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -138, 62, 10, 0, 0, Math.PI); ctx.fill();
+    }
+    if (on("extra_beard") && added.includes("extra_beard")) {
+      ctx.fillStyle = p.hair;
+      ctx.beginPath(); ctx.arc(0, -104, 30, 0.15 * Math.PI, 0.85 * Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -92, 26, 12, 0, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = p.skin; ctx.beginPath(); ctx.ellipse(0, -100, 11, 6, 0, 0, 7); ctx.fill();
+    }
+    if (on("headbase")) {
+      ctx.fillStyle = "rgba(240,120,110,.45)";
+      ctx.beginPath(); ctx.arc(-34, -104, 8, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(34, -104, 8, 0, 7); ctx.fill();
+    }
   }
-  const mouthStyle = p.mouth || "smile";
-  if (mouthStyle === "open") {
-    ctx.beginPath(); ctx.ellipse(0, -100, 8, 10, 0, 0, 7); ctx.fill();
-  } else if (mouthStyle === "flat") {
-    ctx.lineWidth = 4; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(-10, -100); ctx.lineTo(10, -100); ctx.stroke();
-  } else {
-    ctx.lineWidth = 4; ctx.beginPath();
-    ctx.arc(0, -102, 15, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  }
-  if ((p.extra || "none") === "glasses") {
-    ctx.lineWidth = 3.5; ctx.strokeStyle = "#26221f";
-    ctx.beginPath(); ctx.arc(-18, -118, 12, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.arc(18, -118, 12, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-6, -118); ctx.lineTo(6, -118); ctx.stroke();
-  }
-  if ((p.extra || "none") === "cap") {
-    ctx.fillStyle = p.cap || "#24457a";
-    ctx.beginPath(); ctx.arc(0, -140, 54, Math.PI, 0); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0, -138, 62, 10, 0, 0, Math.PI); ctx.fill();
-  }
-  ctx.fillStyle = "rgba(240,120,110,.45)";
-  ctx.beginPath(); ctx.arc(-34, -104, 8, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(34, -104, 8, 0, 7); ctx.fill();
   ctx.restore(); // head group
   ctx.restore();
 }
@@ -775,13 +866,25 @@ async function loadCustomChars() {
   try {
     const rows = await idbAll("customChars");
     CUSTOM_CHARS = {};
-    for (const r of rows) CUSTOM_CHARS[r.name] = r.params;
+    for (const r of rows) { CUSTOM_CHARS[r.name] = r.params; if (r.rig) CUSTOM_RIGS[r.name] = r.rig; }
   } catch { CUSTOM_CHARS = {}; }
 }
 function addCharacter(name) {
+  if (charTier(name) === "pro") {
+    try {
+      if (proGateMode() === "spec" && !isPro() && !(fb && fb.user && fb.user.email === OWNER_EMAIL)) {
+        setNote(`\u2605 PRO ONLY \u2014 \u201C${name}\u201D unlocks with a Pro plan.`);
+        openPro();
+        return;
+      }
+    } catch { /* plan state not ready */ }
+  }
   const p = allPresets()[name];
+  const rig = CUSTOM_RIGS[name] || presetRig(name);
+  const params = { ...p };
+  if (rig) params.rig = JSON.parse(JSON.stringify(rig));
   addObject({
-    type: "char", name, params: { ...p },
+    type: "char", name, params,
     x: 640, y: 430, scale: p.baby ? 0.62 : 1, rot: 0, flip: false, op: 1
   });
   setNote(`${name} added to the scene — drag to move, ◆ Keyframe to animate.`);
@@ -1702,14 +1805,14 @@ const PANELS = {
     <p class="panel-sub">Tap a character to add it to your scene. Drag it on the canvas; animate it with ◆ Keyframe.</p>
     <div class="field-row" style="margin-bottom:10px"><input type="search" id="charSearch" placeholder="Search characters…" style="flex:1"><button class="btn btn-panel" id="charReloadBtn" type="button">⟳ Reload</button></div>
     <div class="card-grid">${Object.keys(CHAR_PRESETS).map(c =>
-      `<div class="mini-card clickable" data-char="${c}"><span class="mc-ico">🧑</span><span class="mc-name">${c}</span><span class="pro-tag">MULTI PRO</span><span class="mc-add">+ Add to canvas</span></div>`).join("")}</div>
+      `<div class="mini-card clickable" data-char="${c}"><span class="mc-ico">🧑</span><span class="mc-name">${c}</span><span class="pro-tag">${charTier(c) === "pro" ? "★ PRO ONLY" : "✓ FREE FOR ALL"}</span><span class="mc-add">+ Add to canvas</span></div>`).join("")}</div>
     ${Object.keys(CUSTOM_CHARS).length ? `<p class="panel-sub" style="margin-top:12px"><strong>Your characters</strong> — made in the Character Studio.</p>
     <div class="card-grid">${Object.keys(CUSTOM_CHARS).map(c =>
       `<div class="mini-card clickable" data-char="${c}"><span class="mc-ico">⭐</span><span class="mc-name">${c}</span><span class="mc-add">+ Add to canvas</span></div>`).join("")}</div>` : ""}
     <button class="btn btn-accent panel-btn" id="charStudioNewBtn" type="button">Add New Character</button>
     <button class="btn btn-panel panel-btn" id="charStudioBtn" type="button">New from Character Studio</button>
     <button class="btn btn-panel panel-btn" id="charEditBtn" type="button">Edit Character</button>
-    ${note("The full library holds 45 characters — the owner adds more over time. On the original, creating and editing characters is a Pro feature; here the Character Studio is open until plans activate (Phase F).")}`,
+    ${note("Characters carry tiers: \u2713 FREE FOR ALL or \u2605 PRO ONLY \u2014 the admin sets a character's tier inside the Character Studio. Editing characters is a Pro feature.")}`,
   media: () => mediaPanel(),
   effect: () => {
     const fx = scene().fx || {};
@@ -2899,13 +3002,88 @@ function csParams() {
     cap: "#24457a"
   };
 }
+let csRig = defaultRig(), csTool = "edit", csSelLayer = null, csTalkT = null;
 function csDraw() {
-  const c = $("#csCanvas"), x = c.getContext("2d");
+  const c = $("#csCanvas"); if (!c) return;
+  const x = c.getContext("2d");
   x.clearRect(0, 0, 440, 520);
   const g = x.createLinearGradient(0, 0, 0, 520);
   g.addColorStop(0, "#2a2f38"); g.addColorStop(1, "#1a1d22");
   x.fillStyle = g; x.fillRect(0, 0, 440, 520);
-  drawChar(x, { params: csParams(), flip: false }, { x: 220, y: 472, scale: 1.28, rot: 0, op: 1, swing: 0 });
+  if (csRig && csRig.watermark && csRig.wmVisible !== false) {
+    const img = ensureDataImage(csRig.watermark);
+    if (img && img.complete && img.naturalWidth) {
+      x.save(); x.globalAlpha = 0.35;
+      const s = Math.max(440 / img.naturalWidth, 520 / img.naturalHeight);
+      x.drawImage(img, (440 - img.naturalWidth * s) / 2, (520 - img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s);
+      x.restore();
+    }
+  }
+  const prm = csParams(); prm.rig = csRig;
+  drawChar(x, { params: prm, flip: false }, { x: 220 + (csRig ? csRig.pan.x : 0), y: 472 + (csRig ? csRig.pan.y : 0), scale: 1.28, rot: 0, op: 1, swing: 0, rig: csRig });
+}
+function csTalkStart() {
+  if (csTalkT) return;
+  const seq = ["rest", "a", "e", "i", "o", "u", "m", "a", "o", "e"];
+  let i = 0;
+  csRig.jawMark = true;
+  csTalkT = setInterval(() => { csRig.viseme = seq[i % seq.length]; csRig.jaw = 0.35 + 0.65 * Math.abs(Math.sin(i * 1.35)); i++; csDraw(); }, 170);
+}
+function csTalkStop() {
+  if (csTalkT) { clearInterval(csTalkT); csTalkT = null; }
+  if (csRig) { csRig.viseme = "rest"; csRig.jaw = 0; }
+  csDraw();
+}
+function csRenderLayers() {
+  const box = $("#csLayerList"); if (!box || !csRig) return;
+  const adv = csRig.mode === "advance";
+  const behind = !!csRig.lookBehind;
+  const headParts = { headbase: 1, hair: 1, backhair: 1 };
+  const label = id => (RIG_PARTS.find(p => p[0] === id) || [id, id])[1];
+  let html = "";
+  if (!adv) html += `<label class="cs-full-row"><input type="checkbox" id="csFullLayer" ${csRig.fullLayer ? "checked" : ""} style="width:auto"> Full Layer (all parts as one)</label>`;
+  html += csRig.layers.map((l, i) => {
+    const lockedNow = l.locked || (behind && !headParts[l.id]);
+    return `<div class="cs-lrow ${csSelLayer === l.id ? "sel" : ""} ${l.deleted ? "del" : ""}" data-lrow="${l.id}">
+      <span class="cs-lname">${label(l.id)}</span>
+      <span class="cs-lbtns">
+        ${adv ? `<button type="button" class="cs-lbtn" data-lact="up" data-lid="${l.id}" ${i === 0 || lockedNow ? "disabled" : ""} title="Move up">↑</button>
+        <button type="button" class="cs-lbtn" data-lact="down" data-lid="${l.id}" ${i === csRig.layers.length - 1 || lockedNow ? "disabled" : ""} title="Move down">↓</button>
+        <button type="button" class="cs-lbtn ${l.locked ? "on" : ""}" data-lact="lock" data-lid="${l.id}" ${behind && !headParts[l.id] ? "disabled" : ""} title="Lock / unlock">${l.locked || (behind && !headParts[l.id]) ? "🔒" : "🔓"}</button>` : ""}
+        <button type="button" class="cs-lbtn ${l.visible ? "on" : ""}" data-lact="eye" data-lid="${l.id}" ${lockedNow && adv ? "disabled" : ""} title="Show / hide">${l.visible ? "👁" : "🚫"}</button>
+        ${adv ? (l.deleted
+          ? `<button type="button" class="cs-lbtn" data-lact="restore" data-lid="${l.id}" title="Restore part">↩</button>`
+          : `<button type="button" class="cs-lbtn" data-lact="del" data-lid="${l.id}" ${lockedNow ? "disabled" : ""} title="Delete / hide part">✕</button>`) : ""}
+      </span>
+    </div>`;
+  }).join("");
+  if (behind) html += `<p class="panel-sub" style="margin-top:8px">Body layers are locked in Look Behind mode. Only Head position can be adjusted.</p>`;
+  box.innerHTML = html;
+  const fl = $("#csFullLayer");
+  if (fl) fl.addEventListener("change", () => { csRig.fullLayer = fl.checked; csDraw(); });
+  $$("[data-lrow]", box).forEach(row => row.addEventListener("click", (e) => {
+    if (e.target.closest("[data-lact]")) return;
+    csSelLayer = row.dataset.lrow; csRenderLayers();
+  }));
+  $$("[data-lact]", box).forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.lid, act = b.dataset.lact;
+    const idx = csRig.layers.findIndex(l => l.id === id);
+    if (idx < 0) return;
+    const L = csRig.layers[idx];
+    if (act === "eye") L.visible = !L.visible;
+    else if (act === "lock") L.locked = !L.locked;
+    else if (act === "del") L.deleted = true;
+    else if (act === "restore") L.deleted = false;
+    else if (act === "up" && idx > 0) { csRig.layers.splice(idx, 1); csRig.layers.splice(idx - 1, 0, L); }
+    else if (act === "down" && idx < csRig.layers.length - 1) { csRig.layers.splice(idx, 1); csRig.layers.splice(idx + 1, 0, L); }
+    csRenderLayers(); csDraw();
+  }));
+}
+function csSetMode(m) {
+  csRig.mode = m;
+  ssSet(SS_KEYS.easyMode, m);
+  $$(".cs-mode-btn").forEach(b => b.classList.toggle("active", b.dataset.csmode === m));
+  csRenderLayers(); csRenderOptions();
 }
 let csLayer = "head";
 const CS_SWATCHES = ["#f2c094", "#e8b088", "#c68863", "#8d5a3b", "#3a2a1c", "#e74c3c", "#f5c518", "#2d4a7a", "#27ae60", "#8e44ad", "#ffffff", "#26221f"];
@@ -2935,6 +3113,95 @@ function csRenderOptions() {
   } else if (csLayer === "legs") {
     box.innerHTML = `<h4>Legs</h4>${csColorRow("Pants colour", "csPants", v("#csPants"))}
       <label class="slider-row" style="display:flex;align-items:center;gap:8px;margin-top:10px">Skirt / dress bottom <input type="checkbox" id="csOptSkirt" ${$("#csSkirt").checked ? "checked" : ""} style="width:auto"></label>`;
+  } else if (csLayer === "joints") {
+    if (csRig.mode !== "advance") {
+      box.innerHTML = `<h4>Joints</h4><p class="panel-sub">Easy Mode keeps the joints simple. Switch to <strong>Advance Mode (Full Layer &amp; Joint Controls)</strong> to pose every joint.</p>`;
+      return;
+    }
+    const jr = (key, label, min, max) => `<label class="slider-row">${label} <input type="range" data-joint="${key}" min="${min}" max="${max}" value="${csRig.joints[key] || 0}"></label>`;
+    box.innerHTML = `<h4>Joints — Advance Mode</h4>
+      ${RIG_JOINTS.map(([k, lb]) => jr(k, lb, k === "neck" ? -45 : k === "pelvis" ? -35 : k.includes("Wrist") ? -70 : -160, k === "neck" ? 45 : k === "pelvis" ? 35 : k.includes("Wrist") ? 70 : 160)).join("")}
+      <div class="field-row" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+        <button class="btn btn-panel" data-flipj="lArm" type="button">Flip Full Left Arm</button>
+        <button class="btn btn-panel" data-flipj="rArm" type="button">Flip Full Right Arm</button>
+        <button class="btn btn-panel" data-flipj="lLeg" type="button">Flip Full Left Leg</button>
+        <button class="btn btn-panel" data-flipj="rLeg" type="button">Flip Full Right Leg</button>
+        <button class="btn btn-panel" id="csJointsReset" type="button">Reset Joints</button>
+      </div>`;
+    $$("[data-joint]", box).forEach(s => s.addEventListener("input", () => { csRig.joints[s.dataset.joint] = +s.value; csDraw(); }));
+    $$("[data-flipj]", box).forEach(b => b.addEventListener("click", () => {
+      const map = { lArm: ["lShoulder", "lElbow", "lWrist"], rArm: ["rShoulder", "rElbow", "rWrist"], lLeg: ["lHip", "lKnee"], rLeg: ["rHip", "rKnee"] };
+      map[b.dataset.flipj].forEach(k => csRig.joints[k] = -(csRig.joints[k] || 0));
+      csRenderOptions(); csDraw();
+    }));
+    const rj = $("#csJointsReset"); if (rj) rj.addEventListener("click", () => { Object.keys(csRig.joints).forEach(k => csRig.joints[k] = 0); csRenderOptions(); csDraw(); });
+  } else if (csLayer === "talk") {
+    box.innerHTML = `<h4>Talk &amp; Lips</h4>
+      <p class="panel-sub">Lips (Choose Style)</p>
+      ${csChips("csMouth", [["smile", "Smile"], ["open", "Open"], ["flat", "Flat"]], v("#csMouth"))}
+      <p class="panel-sub" style="margin-top:10px">Visemes</p>
+      <div class="chip-row">${["rest", "a", "e", "i", "o", "u", "m", "f"].map(vs => `<button class="chip ${csRig.viseme === vs ? "active" : ""}" data-viseme="${vs}" type="button">${vs === "rest" ? "Rest" : vs.toUpperCase()}</button>`).join("")}</div>
+      <label class="slider-row" style="display:flex;align-items:center;gap:8px;margin-top:10px">Jaw Talk Mark Active <input type="checkbox" id="csJawMark" ${csRig.jawMark ? "checked" : ""} style="width:auto"></label>
+      <label class="slider-row">Jaw movement <input type="range" id="csJaw" min="0" max="100" value="${Math.round((csRig.jaw || 0) * 100)}"></label>
+      <div class="field-row" style="gap:6px;margin-top:8px">
+        <button class="btn btn-accent" id="csTalkTest" type="button">Test Talk Animation</button>
+        <button class="btn btn-panel" id="csTalkStop" type="button">Stop Talk Preview</button>
+      </div>
+      <button class="btn btn-panel panel-btn" id="csLipsReset" type="button" style="margin-top:8px">Reset Lips to default</button>`;
+    $$("[data-viseme]", box).forEach(b => b.addEventListener("click", () => { csRig.viseme = b.dataset.viseme; csRenderOptions(); csDraw(); }));
+    $("#csJawMark").addEventListener("change", (e) => { csRig.jawMark = e.target.checked; csDraw(); });
+    $("#csJaw").addEventListener("input", (e) => { csRig.jaw = +e.target.value / 100; csRig.jawMark = true; csDraw(); });
+    $("#csTalkTest").addEventListener("click", csTalkStart);
+    $("#csTalkStop").addEventListener("click", () => { csTalkStop(); csRenderOptions(); });
+    $("#csLipsReset").addEventListener("click", () => { $("#csMouth").value = "smile"; csRig.viseme = "rest"; csRig.jaw = 0; csRenderOptions(); csDraw(); });
+  } else if (csLayer === "behind") {
+    box.innerHTML = `<h4>Look Behind</h4>
+      <p class="panel-sub">Turn the head to look behind. Body layers are locked in Look Behind mode — only the head position can be adjusted.</p>
+      <button class="btn ${csRig.lookBehind ? "btn-panel" : "btn-accent"} panel-btn" id="csBehindToggle" type="button">${csRig.lookBehind ? "Look Behind: On" : "Look Behind"}</button>
+      <label class="slider-row">Head X <input type="range" id="csHeadX" min="-40" max="40" value="${csRig.headX || 0}" ${csRig.lookBehind ? "" : "disabled"}></label>
+      <label class="slider-row">Head Y <input type="range" id="csHeadY" min="-30" max="30" value="${csRig.headY || 0}" ${csRig.lookBehind ? "" : "disabled"}></label>
+      <div class="field-row" style="gap:6px">
+        <button class="btn btn-accent" id="csBehindConfirm" type="button">Confirm Look Behind Position</button>
+        <button class="btn btn-panel" id="csBehindReset" type="button">Reset</button>
+      </div>`;
+    $("#csBehindToggle").addEventListener("click", () => { csRig.lookBehind = !csRig.lookBehind; csRenderLayers(); csRenderOptions(); csDraw(); });
+    const hx = $("#csHeadX"), hy = $("#csHeadY");
+    if (hx) hx.addEventListener("input", () => { csRig.headX = +hx.value; csDraw(); });
+    if (hy) hy.addEventListener("input", () => { csRig.headY = +hy.value; csDraw(); });
+    $("#csBehindConfirm").addEventListener("click", () => setNote("Look Behind position confirmed."));
+    $("#csBehindReset").addEventListener("click", () => { csRig.headX = 0; csRig.headY = 0; csRenderOptions(); csDraw(); });
+  } else if (csLayer === "poses") {
+    const POSES = [
+      ["Neutral", {}],
+      ["Wave", { rShoulder: -150, rElbow: -18 }],
+      ["Point", { rShoulder: -85 }],
+      ["Cheer", { lShoulder: 155, rShoulder: -155, lElbow: -14, rElbow: -14 }],
+      ["Walk", { lHip: 25, rHip: -25, lKnee: 12, rKnee: 18, lShoulder: -20, rShoulder: 20 }],
+      ["Sit", { lHip: 88, rHip: 88, lKnee: 88, rKnee: 88 }]
+    ];
+    const customs = ssGetJ("SS_CUSTOM_POSES_V1", []);
+    box.innerHTML = `<h4>Pose / Custom Pose</h4>
+      <div class="chip-row">${POSES.map(([n]) => `<button class="chip" data-pose="${n}" type="button">${n}</button>`).join("")}</div>
+      <label class="field" style="margin-top:12px">Custom pose name <input type="text" id="csPoseName" placeholder="e.g. Hero landing"></label>
+      <button class="btn btn-accent panel-btn" id="csPoseSave" type="button">Save Custom Pose</button>
+      ${customs.length ? `<p class="panel-sub" style="margin-top:10px"><strong>Your poses</strong></p><div class="chip-row">${customs.map((cp, i) => `<button class="chip" data-cpose="${i}" type="button">${cp.name}</button>`).join("")}</div>` : ""}`;
+    $$("[data-pose]", box).forEach(b => b.addEventListener("click", () => {
+      const def = POSES.find(p => p[0] === b.dataset.pose)[1];
+      Object.keys(csRig.joints).forEach(k => csRig.joints[k] = def[k] || 0);
+      csDraw(); setNote(`Pose “${b.dataset.pose}” applied — fine-tune it in Joints (Advance Mode).`);
+    }));
+    $$("[data-cpose]", box).forEach(b => b.addEventListener("click", () => {
+      const cp = ssGetJ("SS_CUSTOM_POSES_V1", [])[+b.dataset.cpose];
+      if (cp) { Object.assign(csRig.joints, cp.joints); csRig.viseme = cp.viseme || "rest"; csDraw(); }
+    }));
+    $("#csPoseSave").addEventListener("click", () => {
+      const nm = $("#csPoseName").value.trim();
+      if (!nm) { $("#csPoseName").focus(); return; }
+      const list = ssGetJ("SS_CUSTOM_POSES_V1", []).filter(x => x.name !== nm);
+      list.push({ name: nm, joints: { ...csRig.joints }, viseme: csRig.viseme });
+      ssSetJ("SS_CUSTOM_POSES_V1", list);
+      csRenderOptions(); setNote(`Custom pose “${nm}” saved on this device.`);
+    });
   } else {
     box.innerHTML = `<h4>Additional Layers</h4>${csChips("csExtra", [["none", "None"], ["glasses", "Glasses"], ["cap", "Cap"]], v("#csExtra"))}`;
   }
@@ -2953,6 +3220,75 @@ $$(".cs-layer").forEach(b => b.addEventListener("click", () => {
   $$(".cs-layer").forEach(x => x.classList.toggle("active", x === b));
   csRenderOptions();
 }));
+/* REA Character Studio wiring: modes, tools, canvas, watermark, added layers */
+$$(".cs-mode-btn").forEach(b => b.addEventListener("click", () => csSetMode(b.dataset.csmode)));
+$$(".cs-tool-btn").forEach(b => b.addEventListener("click", () => {
+  const t = b.dataset.cstool;
+  if (t === "flip") { csRig.flip = !csRig.flip; b.classList.toggle("active", csRig.flip); csDraw(); return; }
+  if (t === "zoomin" || t === "zoomout" || t === "fit") {
+    const sel = $("#csZoom"); if (!sel) return;
+    const vals = ["fit", "75", "100", "125", "150"];
+    let i = vals.indexOf(sel.value); if (i < 0) i = 0;
+    i = t === "fit" ? 0 : Math.min(vals.length - 1, Math.max(0, i + (t === "zoomin" ? 1 : -1)));
+    sel.value = vals[i]; sel.dispatchEvent(new Event("change"));
+    return;
+  }
+  csTool = t;
+  $$(".cs-tool-btn").forEach(x => { if (x.dataset.cstool === "pan" || x.dataset.cstool === "edit") x.classList.toggle("active", x.dataset.cstool === t); });
+}));
+(() => {
+  const c = $("#csCanvas"); if (!c) return;
+  let drag = null;
+  c.addEventListener("pointerdown", (e) => {
+    const r = c.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (440 / r.width), py = (e.clientY - r.top) * (520 / r.height);
+    if (csTool === "pan") { drag = { x: px, y: py, pan: { ...csRig.pan } }; c.setPointerCapture(e.pointerId); return; }
+    const cx = (px - (220 + csRig.pan.x)) / 1.28, cy = (py - (472 + csRig.pan.y)) / 1.28;
+    let id = "torso";
+    const dhx = cx, dhy = cy + 118;
+    if (dhx * dhx + dhy * dhy < 65 * 65) id = "headbase";
+    else if (cy > 40) id = cx < 0 ? "legL_thigh" : "legR_thigh";
+    else if (Math.abs(cx) > 62) id = cx < 0 ? "armL_upper" : "armR_upper";
+    csSelLayer = id; csRenderLayers();
+  });
+  c.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const r = c.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (440 / r.width), py = (e.clientY - r.top) * (520 / r.height);
+    csRig.pan = { x: Math.round(drag.pan.x + (px - drag.x)), y: Math.round(drag.pan.y + (py - drag.y)) };
+    csDraw();
+  });
+  c.addEventListener("pointerup", () => { drag = null; });
+})();
+const csWmFile = $("#csWmFile");
+if (csWmFile) csWmFile.addEventListener("change", () => {
+  const f = csWmFile.files && csWmFile.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.min(1, 440 / img.naturalWidth);
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    csRig.watermark = cv.toDataURL("image/jpeg", 0.85);
+    csRig.wmVisible = true;
+    const hb = $("#csWmHide"); if (hb) hb.checked = false;
+    csDraw(); setNote("Reference image added as a watermark behind the character.");
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(f);
+});
+const csWmHide = $("#csWmHide");
+if (csWmHide) csWmHide.addEventListener("change", () => { csRig.wmVisible = !csWmHide.checked; csDraw(); });
+const csAddBtn = $("#csAddLayerBtn");
+if (csAddBtn) csAddBtn.addEventListener("click", () => {
+  const sel = $("#csAddLayerSel"); if (!sel) return;
+  const id = sel.value;
+  if (!csRig.added.includes(id)) csRig.added.push(id);
+  const L = csRig.layers.find(l => l.id === id);
+  if (L) { L.visible = true; L.deleted = false; }
+  csRenderLayers(); csDraw();
+  setNote("Additional layer added — toggle it any time in the Part Layers list.");
+});
 function openCharStudio(params, name, targetId) {
   csTargetId = targetId || null;
   const p = params || { skin: "#f2c094", hair: "#3a2a1c", hairStyle: "sweep", shirt: "#e74c3c", pants: "#2d4a7a", skirt: false };
@@ -2965,10 +3301,24 @@ function openCharStudio(params, name, targetId) {
   $("#csExtra").value = p.extra || "none";
   csLayer = "head"; csRenderOptions();
   $$(".cs-layer").forEach(b => b.classList.toggle("active", b.dataset.cslayer === "head"));
+  const savedRig = (params && params.rig) || (name && CUSTOM_RIGS[name]) || (name && presetRig(name)) || null;
+  csRig = savedRig ? JSON.parse(JSON.stringify(savedRig)) : defaultRig();
+  if (!csRig.layers || !csRig.joints) csRig = Object.assign(defaultRig(), csRig);
+  csSelLayer = null; csTool = "edit"; csTalkStop();
+  $$(".cs-mode-btn").forEach(b => b.classList.toggle("active", b.dataset.csmode === csRig.mode));
+  $$(".cs-tool-btn").forEach(x => { if (x.dataset.cstool === "pan" || x.dataset.cstool === "edit") x.classList.toggle("active", x.dataset.cstool === "edit"); if (x.dataset.cstool === "flip") x.classList.toggle("active", !!csRig.flip); });
+  const tierRow = $("#csTierRow");
+  if (tierRow) {
+    const isOwner = !!(fb && fb.user && fb.user.email === OWNER_EMAIL);
+    tierRow.hidden = !isOwner;
+    if (isOwner) $("#csTierSel").value = charTier(name || "");
+  }
+  const wmHide = $("#csWmHide"); if (wmHide) wmHide.checked = csRig.wmVisible === false;
+  csRenderLayers();
   $("#charStudioOverlay").hidden = false;
   csDraw();
 }
-function closeCharStudio() { $("#charStudioOverlay").hidden = true; csTargetId = null; }
+function closeCharStudio() { csTalkStop(); $("#charStudioOverlay").hidden = true; csTargetId = null; }
 ["csSkin", "csHair", "csHairStyle", "csShirt", "csPants", "csSkirt"].forEach(id => {
   document.addEventListener("input", (e) => { if (e.target && e.target.id === id) csDraw(); });
 });
@@ -2982,11 +3332,18 @@ $("#csSaveBtn").addEventListener("click", async () => {
   const name = $("#csName").value.trim();
   if (!name) { $("#csName").focus(); setNote("Give your character a name first."); return; }
   const params = csParams();
-  await idbPut("customChars", { name, params, at: Date.now() });
+  const rigToSave = JSON.parse(JSON.stringify(csRig));
+  await idbPut("customChars", { name, params, rig: rigToSave, at: Date.now() });
   CUSTOM_CHARS[name] = params;
+  CUSTOM_RIGS[name] = rigToSave;
+  if (CHAR_PRESETS[name]) savePresetRig(name, rigToSave);
+  const tierSel = $("#csTierSel");
+  if (tierSel && fb && fb.user && fb.user.email === OWNER_EMAIL) {
+    const tm = ssGetJ("SS_CHAR_TIERS_V1", {}); tm[name] = tierSel.value; ssSetJ("SS_CHAR_TIERS_V1", tm);
+  }
   if (csTargetId) {
     const o = selObj();
-    if (o && o.id === csTargetId && o.type === "char") { o.params = { ...params }; o.name = name; }
+    if (o && o.id === csTargetId && o.type === "char") { o.params = { ...params, rig: rigToSave }; o.name = name; }
   }
   closeCharStudio();
   pushHistory(); drawStage(); renderTracks();

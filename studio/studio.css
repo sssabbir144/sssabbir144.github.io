@@ -514,3 +514,24 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .gate-form-row .btn { flex: 1; justify-content: center; }
 .gate-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .8rem; font-weight: 700; margin: 14px 0; }
 .gate-divider::before, .gate-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* ---------- REA Character Studio: modes, tools, part layers ---------- */
+.cs-mode { display: flex; gap: 6px; margin-bottom: 10px; }
+.cs-mode-btn { flex: 1; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 6px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cs-mode-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.cs-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.cs-tool-btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.cs-tool-btn.active { border-color: var(--accent); color: var(--accent); }
+.cs-layer-list { display: grid; gap: 5px; max-height: 300px; overflow: auto; padding-right: 2px; }
+.cs-full-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 4px 2px; }
+.cs-lrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer; }
+.cs-lrow.sel { border-color: var(--accent); }
+.cs-lrow.del .cs-lname { text-decoration: line-through; opacity: .5; }
+.cs-lname { font-size: 12.5px; font-weight: 600; }
+.cs-lbtns { display: inline-flex; gap: 3px; }
+.cs-lbtn { background: none; border: 1px solid transparent; border-radius: 6px; color: var(--muted); font-size: 12px; padding: 2px 5px; cursor: pointer; }
+.cs-lbtn:hover { border-color: var(--line); color: var(--text); }
+.cs-lbtn.on { color: var(--accent); }
+.cs-lbtn:disabled { opacity: .35; cursor: default; }
+.cs-add-layer { display: flex; gap: 6px; margin-top: 10px; }
+.cs-add-layer select { flex: 1; min-width: 0; }

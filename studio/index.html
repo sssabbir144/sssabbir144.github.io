@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=34">
+<link rel="stylesheet" href="studio.css?v=35">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -287,7 +287,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.1.1</div>
+    <div class="app-version" aria-hidden="true">v1.2.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -438,20 +438,56 @@
     </div>
     <div class="cs-layout">
       <div class="cs-layers">
-        <p class="cs-layers-title">Layers</p>
+        <div class="cs-mode" role="group" aria-label="Character Studio mode">
+          <button class="cs-mode-btn active" data-csmode="easy" type="button">Easy Mode</button>
+          <button class="cs-mode-btn" data-csmode="advance" type="button">Advance Mode</button>
+        </div>
+        <div class="cs-tools" role="group" aria-label="Character tools">
+          <button class="cs-tool-btn" data-cstool="pan" type="button" title="Pan Hand Tool (Move whole character)">✋ Pan</button>
+          <button class="cs-tool-btn active" data-cstool="edit" type="button" title="Edit / Pencil Tool (Control selected layer)">✏️ Edit</button>
+          <button class="cs-tool-btn" data-cstool="zoomout" type="button" title="Zoom out">−</button>
+          <button class="cs-tool-btn" data-cstool="zoomin" type="button" title="Zoom in">+</button>
+          <button class="cs-tool-btn" data-cstool="fit" type="button">Fit to screen</button>
+          <button class="cs-tool-btn" data-cstool="flip" type="button">Flip Horizontally</button>
+        </div>
+        <p class="cs-layers-title">Design</p>
         <button class="cs-layer active" data-cslayer="head" type="button">Head</button>
         <button class="cs-layer" data-cslayer="eyes" type="button">Eyes</button>
         <button class="cs-layer" data-cslayer="lips" type="button">Lips</button>
         <button class="cs-layer" data-cslayer="body" type="button">Body</button>
         <button class="cs-layer" data-cslayer="legs" type="button">Legs</button>
         <button class="cs-layer" data-cslayer="extra" type="button">Additional Layers</button>
+        <button class="cs-layer" data-cslayer="joints" type="button">Joints</button>
+        <button class="cs-layer" data-cslayer="talk" type="button">Talk &amp; Lips</button>
+        <button class="cs-layer" data-cslayer="behind" type="button">Look Behind</button>
+        <button class="cs-layer" data-cslayer="poses" type="button">Poses</button>
         <label class="field" style="margin-top:16px">Character name <input type="text" id="csName" placeholder="e.g. Grandpa"></label>
+        <p class="cs-layers-title" style="margin-top:16px">Part Layers</p>
+        <div class="cs-layer-list" id="csLayerList"></div>
+        <div class="cs-add-layer">
+          <select id="csAddLayerSel" aria-label="Additional layer kind">
+            <option value="extra_glasses">Glasses</option>
+            <option value="extra_cap">Cap</option>
+            <option value="extra_beard">Beard</option>
+            <option value="extra_star">Star Badge</option>
+          </select>
+          <button class="btn btn-panel" id="csAddLayerBtn" type="button">Add Additional Layer</button>
+        </div>
+        <div id="csTierRow" hidden>
+          <label class="field" style="margin-top:12px">Edit Character Tier (admin)
+            <select id="csTierSel"><option value="free">✓ FREE FOR ALL</option><option value="pro">★ PRO ONLY</option></select>
+          </label>
+        </div>
       </div>
       <div class="cs-preview">
         <canvas id="csCanvas" width="440" height="520"></canvas>
         <label class="zoom-ctl" style="margin-top:10px">Preview zoom
-          <select id="csZoom"><option value="fit">Fit to screen</option><option value="75">75%</option><option value="100">100%</option></select>
+          <select id="csZoom"><option value="fit">Fit to screen</option><option value="75">75%</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
         </label>
+        <label class="btn btn-panel" style="cursor:pointer;margin-top:10px">Upload Character Reference Image (Add as Watermark)
+          <input type="file" id="csWmFile" accept="image/*" hidden>
+        </label>
+        <label class="slider-row" style="display:flex;align-items:center;gap:8px;margin-top:8px">Hide watermark <input type="checkbox" id="csWmHide" style="width:auto"></label>
       </div>
       <div class="cs-options" id="csOptions"></div>
     </div>
@@ -515,6 +551,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=50"></script>
+<script src="studio.js?v=51"></script>
 </body>
 </html>
