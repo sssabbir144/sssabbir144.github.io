@@ -56,6 +56,7 @@
 .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .mini-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 13px; }
 .mini-card .mc-ico { font-size: 24px; display: block; margin-bottom: 6px; }
+.mini-card .mc-idx { font-size: 10px; font-weight: 700; color: var(--muted); display: block; }
 .mini-card .mc-name { font-weight: 600; display: block; }
 .pro-tag { display: inline-block; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 800; border-radius: 5px; padding: 1.5px 6px; margin-top: 5px; letter-spacing: .4px; }
 .panel-btn { width: 100%; margin-top: 10px; padding: 9px; font-size: 13.5px; }

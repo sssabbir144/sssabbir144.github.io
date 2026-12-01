@@ -1408,7 +1408,7 @@ function renderTracks() {
   try {
     const lt = [];
     if (sc.bgAsset || sc.bgVideoAsset || sc.bg) lt.push({ type: "background", name: "Background", colorClass: "lime" });
-    for (const o of sc.objects) { const c = clipOf(o, sc); const it = { type: o.type, name: o.name, start: c.start, duration: c.dur }; if (o.type === "audio") it.colorClass = "purple"; lt.push(it); }
+    for (const o of sc.objects) { const c = clipOf(o, sc); const it = { type: o.type, name: o.name, start: c.start, duration: c.dur }; if (o.type === "audio") it.colorClass = "purple"; else if (o.type === "image") it.colorClass = "emerald"; else if (o.type === "sprite") it.colorClass = "cyan"; lt.push(it); }
     if (sc.voiceAssetId) lt.push({ type: "audio", name: "Audio Track", colorClass: "purple" });
     ssSetJ(SS_KEYS.liveTracks, lt);
   } catch { }
@@ -1879,11 +1879,11 @@ function propCard(v) {
     <span class="mc-ico">${emoji}</span><span class="mc-name">${name}</span>
     ${pro ? `<span class="lock-tag">🔒 PRO</span>` : `<span class="mc-add">+ Add to canvas</span>`}</div>`;
 }
-function libCard(it, action, label) {
+function libCard(it, action, label, num) {
   const url = it.blob ? URL.createObjectURL(it.blob) : "";
   return `<div class="mini-card clickable" data-lib="${action}|${it.id}">
     ${url ? (it.kind === "video" ? `<video class="lib-thumb" src="${url}" muted playsinline preload="metadata"></video>` : `<img class="lib-thumb" src="${url}" alt="">`) : `<span class="mc-ico">${it.kind === "video" ? "🎬" : "🖼️"}</span>`}
-    <span class="mc-name">${it.name}</span>
+    ${num ? `<span class="mc-idx">${num}</span>` : ""}<span class="mc-name">${it.name}</span>
     ${it.pro ? `<span class="lock-tag">🔒 PRO</span>` : `<span class="mc-add">${label}</span>`}</div>`;
 }
 function mediaPanel() {
@@ -2015,8 +2015,8 @@ const PANELS = {
   },
   assets: () => `<h4>Asset Library</h4>
     <p class="panel-sub">49 props for your scenes — tap to add. 🔒 Pro assets unlock with a plan.</p>
-    ${libraryItems.filter(i => i.kind !== "combo" && !i.packId).length ? `<p class="panel-sub"><strong>Owner's library</strong> — backgrounds also appear in the Media Library.</p>
-    <div class="card-grid">${libraryItems.filter(i => i.kind !== "combo" && !i.packId).map(i => libCard(i, i.kind === "background" ? "bg" : i.kind, i.kind === "background" ? "Set as background" : "+ Add to canvas")).join("")}</div>` : ""}
+    ${libraryItems.filter(i => i.kind !== "combo" && !i.packId).length ? `<p class="panel-sub"><strong>Owner's library</strong> — newest first; backgrounds also appear in the Media Library.</p>
+    <div class="card-grid">${libraryItems.filter(i => i.kind !== "combo" && !i.packId).sort((a, b) => (b.at || 0) - (a.at || 0)).map((i, ix) => libCard(i, i.kind === "background" ? "bg" : i.kind, i.kind === "background" ? "Set as background" : "+ Add to canvas", String(ix + 1).padStart(2, "0"))).join("")}</div>` : `<p class="panel-sub"><strong>Owner's library</strong> — empty for now. Upload your first asset below and it will appear here, newest first.</p>`}
     <div class="card-grid">${PROP_LIST.map(propCard).join("")}</div>
     <p class="panel-sub" style="margin-top:12px"><strong>Vehicles</strong></p>
     <div class="card-grid">${VEHICLE_LIST.map(propCard).join("")}</div>
@@ -2288,8 +2288,8 @@ let libraryItems = [];
 async function loadLibrary() {
   try { libraryItems = await idbAll("library"); } catch { libraryItems = []; }
   try {
-    const meta = libraryItems.map(i => ({ id: i.id, kind: i.kind, name: i.name, pro: !!i.pro, packId: i.packId || null, assetId: i.assetId || null, dur: i.dur || null }));
-    ssSetJ("SS_CACHED_ASSET_LIBRARY_V1", meta);
+    const meta = libraryItems.map(i => ({ id: i.id, kind: i.kind, name: i.name, pro: !!i.pro, packId: i.packId || null, assetId: i.assetId || null, dur: i.dur || null, createdAt: i.at || 0 }));
+    ssSetJ("SS_CACHED_ASSET_LIBRARY_V1", [...meta].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
     ssSetJ("SS_CACHED_BACKGROUND_LIBRARY_V1", meta.filter(i => i.kind === "background" && !i.packId));
     ssSetJ("SS_CACHED_BACKGROUND_COMBOS_V1", meta.filter(i => i.kind === "combo").map(p => ({ ...p, views: meta.filter(v => v.packId === p.id).length })));
   } catch { /* library caches are best-effort */ }
