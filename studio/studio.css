@@ -635,3 +635,17 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .ml-tab { border-radius: 999px; }
 .ml-tab.active { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .ml-seg-btn { border-radius: 14px; }
+
+/* Studio-inner 3 — dialogs in the Ss Pro popup language (style only: dark rounded panel, gold title, pill buttons) */
+.modal-backdrop { background: rgba(0,0,0,.78); }
+.modal { border-radius: 20px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.modal-head { margin-bottom: 10px; }
+.modal-head h3 { color: var(--accent); font-size: 20px; letter-spacing: .01em; }
+.icon-x { border-radius: 50%; }
+.modal .btn { border-radius: 999px; }
+.modal input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; vertical-align: -3px; }
+.modal-actions { gap: 10px; margin-top: 16px; }
+.alt-signin-card { border-radius: 20px; }
+.alt-signin-head h3 { color: var(--accent); }
+.alt-signin-card .btn { border-radius: 999px; }
+.gate-form input { border-radius: 12px; }
