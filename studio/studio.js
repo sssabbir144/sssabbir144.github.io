@@ -3269,6 +3269,7 @@ async function flushPaymentQueue() {
 const payNumEl = $("#payNumber"); if (payNumEl) payNumEl.textContent = SS_PAYMENT_NUMBER;
 let accountDisabled = false;
 let blockedNotice = false;
+let trialActive = false;
 
 /* ---------------- Admin: payment requests ---------------- */
 function refreshAdminPayVisibility() {
@@ -3276,6 +3277,7 @@ function refreshAdminPayVisibility() {
   const s = $("#adminPaySection"); if (s) s.hidden = !on;
   const u = $("#adminUsersSection"); if (u) u.hidden = !on;
   const b = $("#adminBlockedSection"); if (b) b.hidden = !on;
+  const g = $("#adminGrantsSection"); if (g) g.hidden = !on;
 }
 function fmtDate(ms) {
   if (!ms) return "";
@@ -3464,6 +3466,61 @@ async function loadAdminBlocked() {
 }
 const adminBlockedLoadBtn = $("#adminBlockedLoad");
 if (adminBlockedLoadBtn) adminBlockedLoadBtn.addEventListener("click", loadAdminBlocked);
+/* ---------------- Admin: trial grants ---------------- */
+async function loadAdminGrants() {
+  const list = $("#adminGrantsList"); if (!list || !fb || !fb.user) return;
+  list.innerHTML = "";
+  const note = document.createElement("p"); note.className = "panel-sub"; note.textContent = "Loading…"; list.appendChild(note);
+  try {
+    const { collection, getDocs, doc, deleteDoc } = fb.fsM;
+    const snap = await getDocs(collection(fb.db, "grants"));
+    const rows = [];
+    snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.expiresAt || 0) - (a.expiresAt || 0));
+    list.innerHTML = "";
+    if (!rows.length) { note.textContent = "No trial grants yet."; list.appendChild(note); return; }
+    for (const r of rows) {
+      const email = r.email || r.id;
+      const active = r.expiresAt && r.expiresAt > Date.now();
+      const row = document.createElement("div"); row.className = "admin-pay-row";
+      const info = document.createElement("div"); info.className = "admin-pay-info";
+      const l1 = document.createElement("strong"); l1.textContent = email;
+      const badge = document.createElement("span"); badge.className = "dash-badge"; badge.style.marginLeft = "8px";
+      badge.textContent = active ? "TRIAL" : "EXPIRED";
+      l1.appendChild(badge);
+      const l2 = document.createElement("span");
+      l2.textContent = r.expiresAt ? (active ? "Trial until " : "Expired ") + fmtDate(r.expiresAt) : "";
+      info.appendChild(l1); info.appendChild(document.createElement("br")); info.appendChild(l2);
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn btn-panel"; rm.textContent = "Remove";
+      rm.addEventListener("click", async () => {
+        rm.disabled = true;
+        try { await deleteDoc(doc(fb.db, "grants", email)); setNote(`Trial removed for ${email}.`); loadAdminGrants(); }
+        catch { rm.disabled = false; setNote("Could not remove the grant — check the connection and Firestore rules."); }
+      });
+      row.appendChild(info); row.appendChild(rm);
+      list.appendChild(row);
+    }
+  } catch { note.textContent = "Could not load grants — check the connection and Firestore rules."; list.appendChild(note); }
+}
+const adminGrantsLoadBtn = $("#adminGrantsLoad");
+if (adminGrantsLoadBtn) adminGrantsLoadBtn.addEventListener("click", loadAdminGrants);
+document.querySelectorAll(".admin-grant-btn").forEach(btn => btn.addEventListener("click", async () => {
+  const input = $("#adminGrantEmail"); if (!input || !fb || !fb.user) return;
+  const email = (input.value || "").trim().toLowerCase();
+  if (!email || !email.includes("@")) { setNote("Enter a valid Gmail address for the trial."); return; }
+  if (email === OWNER_EMAIL) { setNote("The owner account already has full access."); return; }
+  const days = parseInt(btn.dataset.days, 10) || 1;
+  btn.disabled = true;
+  try {
+    const { doc, setDoc } = fb.fsM;
+    await setDoc(doc(fb.db, "grants", email), { email, days, grantedAt: Date.now(), expiresAt: Date.now() + days * 86400000 });
+    input.value = "";
+    setNote(`Trial granted to ${email} — ${days} day${days > 1 ? "s" : ""}.`);
+    loadAdminGrants();
+  } catch { setNote("Could not grant the trial — check the connection and Firestore rules."); }
+  btn.disabled = false;
+}));
+
 const adminBlockAddBtn = $("#adminBlockAdd");
 if (adminBlockAddBtn) adminBlockAddBtn.addEventListener("click", async () => {
   const input = $("#adminBlockEmail"); if (!input || !fb || !fb.user) return;
@@ -4179,7 +4236,7 @@ function applyPlan(plan, expiry) {
   b.classList.remove("admin");
   if (isPro()) ssSet(SS_KEYS.payPending, null);
   const pending = !isPro() && !!ssGet(SS_KEYS.payPending);
-  b.textContent = isPro() ? "PRO USER" : (pending ? "PENDING APPROVAL" : "FREE USER");
+  b.textContent = isPro() ? (trialActive ? "TRIAL" : "PRO USER") : (pending ? "PENDING APPROVAL" : "FREE USER");
   b.classList.toggle("pro", isPro());
   if (fb && fb.user) ssSetJ(SS_KEYS.profile, { name: fb.user.displayName || "", email: fb.user.email || "", photo: fb.user.photoURL || "", plan: userPlan, updatedAt: Date.now() });
 }
@@ -4197,7 +4254,7 @@ function personalize(user) {
   if (me) me.textContent = user.email || "";
 }
 async function onUser(user) {
-  if (!user) { if (fb) fb.user = null; refreshAdminPayVisibility(); ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(blockedNotice ? "This account has been blocked. Please contact support." : ""); blockedNotice = false; showGate(); return; }
+  if (!user) { if (fb) fb.user = null; trialActive = false; refreshAdminPayVisibility(); ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(blockedNotice ? "This account has been blocked. Please contact support." : ""); blockedNotice = false; showGate(); return; }
   fb.user = user;
   if (user.email && user.email !== OWNER_EMAIL) {
     try {
@@ -4224,7 +4281,20 @@ async function onUser(user) {
     const snap = await getDoc(ref);
     cloudOk = true;
     accountDisabled = !!(snap.exists() && snap.data().disabled) && user.email !== OWNER_EMAIL;
-    applyPlan(snap.exists() ? snap.data().plan : "free", snap.exists() ? snap.data().expiryDate : null);
+    trialActive = false;
+    let planArg = snap.exists() ? snap.data().plan : "free";
+    let expiryArg = snap.exists() ? snap.data().expiryDate : null;
+    if (user.email && user.email !== OWNER_EMAIL) {
+      try {
+        const gsnap = await getDoc(doc(fb.db, "grants", user.email));
+        if (gsnap.exists()) {
+          const g = gsnap.data();
+          const planPro = planArg === "pro" && (!expiryArg || (typeof expiryArg === "number" ? expiryArg : (expiryArg && typeof expiryArg.toMillis === "function" ? expiryArg.toMillis() : Date.parse(expiryArg))) > Date.now());
+          if (g.expiresAt && g.expiresAt > Date.now() && !planPro) { trialActive = true; planArg = "pro"; expiryArg = g.expiresAt; }
+        }
+      } catch { /* grants unreadable (rules pending) — fail open */ }
+    }
+    applyPlan(planArg, expiryArg);
     if (accountDisabled) setNote("This account has been disabled. Please contact support.");
     flushPaymentQueue();
   } catch {
