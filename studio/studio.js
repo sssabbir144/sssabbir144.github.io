@@ -2141,7 +2141,17 @@ const PANELS = {
     const o = selObj();
     const pose = (o && o.pose) || { arm: 0, leg: 0, head: 0, lean: 0 };
     return `<h4>Anim IK</h4>
-    <p class="panel-sub">Turn any 2D character image into an animated puppet with IK joints, and pose built-in characters joint by joint.</p>
+    <p class="panel-sub">Apply realistic Inverse Kinematics (IK) procedural animation cycles to limbs and joints.</p>
+    <div class="ik-grid">
+      ${[["walk", "Walk Stride"], ["run", "Fast Run"], ["wave", "Wave Hand"], ["jump", "Jump & Land"], ["dance", "Happy Dance"], ["sitting", "Sitting Pose"]].map(c => `<button class="btn btn-panel" data-cycle="${c[0]}" type="button">${c[1]}</button>`).join("")}
+    </div>
+    <p class="panel-sub" style="margin-top:10px"><strong>Studio cycles</strong></p>
+    ${[["run", "Run", "Athletic sprint cycle matching Studio"], ["idle", "Idle", ""], ["talk", "Talk", ""], ["eating", "Eating", "Standing bite & chew animation"], ["sitting", "Sitting", "Relaxed seated pose"], ["sit-talk", "Sit & Talk", "Talk naturally while seated"], ["sit-eat", "Sit & Eat", "Seated bite & chew animation"]].map(c => `
+    <div class="mini-card" style="margin-bottom:9px"><span class="mc-name">${c[1]}</span>${c[2] ? `<span class="mc-meta">${c[2]}</span>` : ""}
+      <button class="btn btn-panel panel-btn" data-cycle="${c[0]}" type="button">Apply Cycle</button></div>`).join("")}
+    <button class="btn btn-panel panel-btn" id="ikFlipBtn" type="button">Flip Animation Joints Horizontally</button>
+    <button class="btn btn-accent panel-btn" id="ikSpriteBtn" type="button">Send Cycle to Timeline as Sprite</button>
+    <p class="panel-sub" style="margin-top:12px">Pose the selected character joint by joint — sliders write pose keyframes at the playhead.</p>
     <label class="btn btn-accent panel-btn" style="display:block;text-align:center;cursor:pointer">Add 2D Character Image
       <input type="file" accept="image/*" data-upload hidden></label>
     <label class="btn btn-panel panel-btn" style="display:block;text-align:center;cursor:pointer">Add Full Body Image
@@ -2154,7 +2164,7 @@ const PANELS = {
     <label class="slider-row">Body lean <input type="range" id="ikLean" min="-30" max="30" value="${pose.lean || 0}"></label>
     <button class="btn btn-panel panel-btn" id="ikOutlineBtn" type="button">${o && o.outline ? "Hide Body Outline" : "Draw Body Outline"}</button>
     <button class="btn btn-panel panel-btn" id="ikResetBtn" type="button">Reset Pose</button>
-    ${note("On the original, Anim IK is a Pro feature in Advanced Mode; here it is open until plans activate (Phase F).")}`;
+    ${note("Cycles write pose keyframes on the selected character, starting at the playhead.")}`;
   },
   eraser: () => `<h4>Eraser</h4>
     <p class="panel-sub">Remove backgrounds and clean up images in the Photo Editor.</p>
@@ -2501,6 +2511,67 @@ function wireIk() {
     pushHistory(); drawStage(); selectTool("ik");
     setNote(`${o.name} is standing straight again.`);
   });
+  $$("[data-cycle]").forEach(b => b.addEventListener("click", () => applyIkCycle(b.dataset.cycle)));
+  const fb2 = $("#ikFlipBtn");
+  if (fb2) fb2.addEventListener("click", () => {
+    const o = selObj();
+    if (!o || o.type !== "char") { setNote("Select a character on the canvas first."); return; }
+    o.flip = !o.flip;
+    pushHistory(); drawStage();
+    setNote(o.flip ? "Walking animation joints flipped horizontally" : "Animation joints flipped back.");
+  });
+  const sb2 = $("#ikSpriteBtn");
+  if (sb2) sb2.addEventListener("click", () => sendIkCycleSprite());
+}
+const IK_CYCLES = {
+  walk: { label: "Walk Stride", period: 1.2, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 38 * s, leg: 38 * s, head: 3 * s, lean: 4, dy: -3 * Math.abs(s) }; } },
+  run: { label: "Fast Run", period: 0.7, loops: 3, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 58 * s, leg: 58 * s, head: 4 * s, lean: 14, dy: -5 * Math.abs(s) }; } },
+  wave: { label: "Wave Hand", period: 1, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: -55 + 18 * s, leg: 0, head: 6 * s, lean: 2, dy: 0 }; } },
+  jump: { label: "Jump & Land", period: 1.1, loops: 1, fn: p => { const s = Math.sin(p * 3.1416); return { arm: -40 * s, leg: -30 * s, head: 0, lean: 3, dy: -90 * s }; } },
+  dance: { label: "Happy Dance", period: 1.6, loops: 2, fn: p => { const s = Math.sin(p * 6.2832), c = Math.cos(p * 6.2832); return { arm: 30 * c, leg: 12 * s, head: 8 * c, lean: 10 * s, dy: -8 * Math.abs(s) }; } },
+  sitting: { label: "Sitting Pose", period: 1.5, loops: 1, fn: () => ({ arm: 10, leg: 68, head: 0, lean: 7, dy: 26 }) },
+  idle: { label: "Idle", period: 2.4, loops: 1, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 3 * s, leg: 0, head: 2 * s, lean: 1, dy: -1.5 * s }; } },
+  talk: { label: "Talk", period: 1, loops: 3, fn: p => { const s = Math.sin(p * 6.2832), c = Math.cos(p * 12.566); return { arm: 12 * s, leg: 0, head: 4 * c, lean: 2, dy: 0 }; } },
+  eating: { label: "Eating", period: 1.4, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 35 + 10 * s, leg: 0, head: 10 + 6 * s, lean: 5, dy: 0 }; } },
+  "sit-talk": { label: "Sit & Talk", period: 1.2, loops: 2, fn: p => { const s = Math.sin(p * 6.2832), c = Math.cos(p * 12.566); return { arm: 14 * s + 8, leg: 68, head: 5 * c, lean: 7, dy: 26 }; } },
+  "sit-eat": { label: "Sit & Eat", period: 1.4, loops: 2, fn: p => { const s = Math.sin(p * 6.2832); return { arm: 35 + 10 * s, leg: 68, head: 10 + 6 * s, lean: 8, dy: 26 }; } }
+};
+let ikLastCycle = "walk";
+function applyIkCycle(id) {
+  const cy = IK_CYCLES[id];
+  if (!cy) return;
+  const o = selObj();
+  if (!o || o.type !== "char") { setNote("Select a character on the canvas first — IK cycles pose characters."); return; }
+  ikLastCycle = id;
+  const start = Math.round(playT * 20) / 20, total = cy.period * cy.loops, steps = Math.max(2, Math.round(total / (cy.period / 8)));
+  const base = evalAt(o, playT);
+  o.keys = (o.keys || []).filter(k => k.t < start - 0.001 || k.t > start + total + 0.001);
+  for (let i = 0; i <= steps; i++) {
+    const t = start + (total * i) / steps;
+    const pose = cy.fn(((t - start) / cy.period) % 1);
+    o.keys.push({ t: Math.round(t * 100) / 100, x: base.x, y: Math.round(base.y + (pose.dy || 0)), scale: base.scale, rot: base.rot, op: base.op, pose: { arm: Math.round(pose.arm), leg: Math.round(pose.leg), head: Math.round(pose.head), lean: Math.round(pose.lean) } });
+  }
+  o.keys.sort((a, b) => a.t - b.t);
+  o.pose = { ...o.keys[0].pose };
+  pushHistory(); renderTracks(); drawStage();
+  setNote(`Applied IK Cycle: ${cy.label}`);
+}
+function sendIkCycleSprite() {
+  const o = selObj();
+  if (!o || o.type !== "char") { setNote("Select a character on the canvas first — the cycle is rendered from it."); return; }
+  const cy = IK_CYCLES[ikLastCycle] || IK_CYCLES.walk;
+  const frames = [], N = 24, FPS = 12, W = 300, H = 400;
+  const rad = d => (d || 0) * Math.PI / 180;
+  for (let i = 0; i < N; i++) {
+    const pose = cy.fn(((i / FPS) / cy.period) % 1);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const x = cv.getContext("2d");
+    drawChar(x, { params: o.params, flip: o.flip }, { x: W / 2, y: 218 + (pose.dy || 0) * 0.6, scale: (o.scale || 1) * 0.92, rot: 0, op: 1, flip: o.flip, swingLeg: rad(pose.leg), swingArm: rad(pose.arm), headTilt: rad(pose.head), lean: rad(pose.lean) });
+    frames.push(cv.toDataURL("image/png"));
+  }
+  try { ssSetJ("SS_ANIM_IK_SEND_TO_TIMELINE_V1", { name: "Anim IK Animation", cycle: cy.label, frameCount: N, frameWidth: W, frameHeight: H, columns: 6, rows: 4, fps: FPS, at: Date.now() }); } catch { }
+  addObject({ type: "sprite", name: "Anim IK Animation", frames, frameDur: 1 / FPS, x: 640, y: 430, scale: 1, rot: 0, flip: false, op: 1 });
+  setNote("Loaded to Timeline! Saved to this device.");
 }
 /* ---------------- Main Studio tool wiring ---------------- */
 let studioMode = 0;
