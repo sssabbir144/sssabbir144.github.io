@@ -588,3 +588,19 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .home-tool-card svg { flex: none; color: var(--accent); }
 .htc-name { font-weight: 700; font-size: 15px; flex: 1; }
 .htc-go { color: var(--muted); font-size: 20px; font-weight: 700; flex: none; }
+
+/* Packages — Ss Pro-style plan cards + benefits (struck "was" price slot stays hidden until the owner sets the original prices) */
+#payPlans .pay-plan { display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 14px; padding: 14px 8px 12px; line-height: 1.35; font-size: 14px; }
+#payPlans .pay-plan.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }
+.pp-name { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#payPlans .pay-plan.active .pp-name { color: var(--accent); }
+.pp-price { font-size: 24px; font-weight: 800; color: var(--text); }
+.pp-was { font-size: 13px; color: var(--muted); text-decoration: line-through; }
+.pp-sub { font-size: 12px; color: var(--muted); }
+.pro-benefits { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 13px 16px; margin: 2px 0 12px; }
+.pb-title { margin: 0 0 8px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.pb-list { list-style: none; margin: 0; padding: 0; }
+.pb-list li { padding: 4px 0 4px 24px; position: relative; font-size: 14px; color: var(--text); }
+.pb-list li::before { content: "✓"; position: absolute; left: 2px; color: var(--accent); font-weight: 800; }
+.pay-pending-line { color: var(--accent); font-weight: 600; }
+.pay-steps li::marker { color: var(--accent); font-weight: 700; }

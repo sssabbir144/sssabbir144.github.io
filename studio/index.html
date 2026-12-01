@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=52">
+<link rel="stylesheet" href="studio.css?v=53">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -361,7 +361,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.22.0</div>
+    <div class="app-version" aria-hidden="true">v1.23.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -463,10 +463,20 @@
   <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="proTitle">
     <div class="modal-head"><h3 id="proTitle">Get Pro</h3><button class="icon-x" data-close type="button" aria-label="Close">✕</button></div>
     <p class="modal-sub" id="proPlanLine">Choose a plan, send money, and send us the details — Pro is activated after verification, usually within a few minutes to 24 hours.</p>
+    <p class="modal-note pay-pending-line" id="payPendingLine" hidden>Your payment request is awaiting approval — we verify by hand and activate Pro, usually within a few minutes to 24 hours.</p>
     <div class="pay-plans" id="payPlans">
-      <button class="pay-plan active" type="button" data-plan="Pro — 30 Days · ৳200">30 Days<br><strong>৳200</strong></button>
-      <button class="pay-plan" type="button" data-plan="Pro — 6 Months · ৳1000">6 Months<br><strong>৳1000</strong></button>
-      <button class="pay-plan" type="button" data-plan="Pro — 1 Year · ৳2000">1 Year<br><strong>৳2000</strong></button>
+      <button class="pay-plan active" type="button" data-plan="Pro — 30 Days · ৳200"><span class="pp-name">30 Days</span><span class="pp-price">৳200</span><span class="pp-was" hidden></span><span class="pp-sub">30 days of Pro</span></button>
+      <button class="pay-plan" type="button" data-plan="Pro — 6 Months · ৳1000"><span class="pp-name">6 Months</span><span class="pp-price">৳1000</span><span class="pp-was" hidden></span><span class="pp-sub">180 days of Pro</span></button>
+      <button class="pay-plan" type="button" data-plan="Pro — 1 Year · ৳2000"><span class="pp-name">1 Year</span><span class="pp-price">৳2000</span><span class="pp-was" hidden></span><span class="pp-sub">365 days of Pro</span></button>
+    </div>
+    <div class="pro-benefits">
+      <h4 class="pb-title">What Pro unlocks</h4>
+      <ul class="pb-list">
+        <li>Full Studio access — create &amp; edit your animations</li>
+        <li>Character Studio — design &amp; edit characters</li>
+        <li>Full Asset Library — every Pro prop, background &amp; effect</li>
+        <li>Watermark-free video export</li>
+      </ul>
     </div>
     <div class="pay-methods" role="group" aria-label="Payment method">
       <button class="pay-method active" type="button" data-method="bKash">bKash</button>
@@ -639,6 +649,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=75"></script>
+<script src="studio.js?v=76"></script>
 </body>
 </html>

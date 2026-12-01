@@ -3222,6 +3222,7 @@ function openPro(plan) {
   if (plan) payPlan = plan;
   $("#proPlanLine").firstChild.textContent = `Plan: ${payPlan}. Choose how you pay, send money, and send us the details — Pro is activated after verification, usually within a few minutes to 24 hours.`;
   $$("#payPlans .pay-plan").forEach(b => b.classList.toggle("active", b.dataset.plan === payPlan));
+  const ppl = $("#payPendingLine"); if (ppl) { let pend = false; try { pend = !isPro() && !!ssGet(SS_KEYS.payPending); } catch { pend = false; } ppl.hidden = !pend; }
   openModal("#proModal");
 }
 $$(".plan-btn[data-plan^='Pro']").forEach(b => b.addEventListener("click", () => openPro(b.dataset.plan)));
