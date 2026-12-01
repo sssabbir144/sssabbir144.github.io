@@ -604,3 +604,17 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .pb-list li::before { content: "✓"; position: absolute; left: 2px; color: var(--accent); font-weight: 800; }
 .pay-pending-line { color: var(--accent); font-weight: 600; }
 .pay-steps li::marker { color: var(--accent); font-weight: 700; }
+
+/* Studio-inner 1 — editor shell in the Ss Pro design language (style only: colours, radius, spacing; layout & function untouched) */
+.studio-frame { border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.app-topbar { background: var(--panel); padding: 12px 14px; gap: 10px; }
+.app-topbar .btn { border-radius: 999px; }
+.app-logo { border-radius: 12px; padding: 5px 9px; }
+.project-name { border-radius: 999px; padding: 8px 14px; }
+.autosave-badge { border-radius: 999px; }
+.tool-rail { background: var(--panel); padding: 10px 7px; gap: 5px; }
+.rail-btn { border-radius: 14px; padding: 10px 2px; }
+.rail-btn.active { background: var(--accent); color: var(--accent-ink); }
+.stage-area { background: #101010; }
+.timeline { background: var(--panel); }
+.tl-btn { border-radius: 999px; }
