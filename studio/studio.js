@@ -1076,6 +1076,7 @@ stageEl.addEventListener("pointerup", () => {
 /* ---------------- Object ops ---------------- */
 function addObject(o) {
   o.id = nid("ob"); o.keys = o.keys || [];
+  if (!o.createdAt) o.createdAt = Date.now();
   if (o.start == null) o.start = 0;
   if (o.dur == null) o.dur = scene().duration;
   scene().objects.push(o); selId = o.id;
@@ -1309,7 +1310,7 @@ function openLayerMenu(o, anchor) {
   closeLayerMenu();
   const m = document.createElement("div");
   m.className = "layer-menu";
-  m.innerHTML = `<button type="button" data-a="dup">⎘ Duplicate Layer</button><button type="button" data-a="split">✂ Split at Playhead</button><button type="button" data-a="del">🗑 Delete Layer</button>`;
+  m.innerHTML = `<button type="button" data-a="dup" ${o.locked ? 'disabled title="Cannot duplicate locked layer"' : ""}>⎘ Duplicate Layer</button><button type="button" data-a="split" ${o.locked ? 'disabled title="Cannot split locked layer"' : ""}>✂ Split at Playhead</button><button type="button" data-a="del">🗑 Delete Layer</button>`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - 200)) + "px";
@@ -1330,6 +1331,7 @@ function openLayerMenu(o, anchor) {
   }, 0);
 }
 function duplicateLayer(o) {
+  if (o.locked) { setNote("Cannot duplicate locked layer"); return; }
   const sc = scene();
   const b = JSON.parse(JSON.stringify(o));
   b.id = nid("ob"); b.name = o.name + " copy";
@@ -1339,6 +1341,7 @@ function duplicateLayer(o) {
   setNote(`Layer "${b.name}" added.`);
 }
 function splitLayer(o) {
+  if (o.locked) { setNote("Cannot split locked layer"); return; }
   const sc = scene(); const cl = clipOf(o, sc);
   if (playT <= cl.start + 0.05 || playT >= cl.start + cl.dur - 0.05) { setNote("Move the playhead inside the clip to split it."); return; }
   const b = JSON.parse(JSON.stringify(o));
@@ -1346,10 +1349,12 @@ function splitLayer(o) {
   o.start = cl.start; o.dur = Math.round((playT - cl.start) * 10) / 10;
   b.start = Math.round(playT * 10) / 10; b.dur = Math.round((cl.start + cl.dur - playT) * 10) / 10;
   sc.objects.splice(sc.objects.indexOf(o) + 1, 0, b);
+  selId = b.id;
   pushHistory(); renderTracks(); drawStage();
-  setNote(`"${o.name}" split at ${playT.toFixed(1)}s.`);
+  setNote(`Split track "${o.name}" into two parts`);
 }
 function deleteLayer(o) {
+  if (o.locked) { setNote("Unlock the layer first to delete it."); return; }
   const sc = scene();
   sc.objects = sc.objects.filter(x => x.id !== o.id);
   if (selId === o.id) selId = null;
@@ -1524,7 +1529,7 @@ function renderTracks() {
   try {
     const lt = [];
     if (sc.bgAsset || sc.bgVideoAsset || sc.bg) lt.push({ type: "background", name: "Background", colorClass: "lime" });
-    for (const o of sc.objects) { const c = clipOf(o, sc); const it = { type: o.type, name: o.name, start: c.start, duration: c.dur }; if (o.type === "audio") it.colorClass = "purple"; else if (o.type === "image") it.colorClass = "emerald"; else if (o.type === "sprite") it.colorClass = "cyan"; lt.push(it); }
+    for (const o of sc.objects) { const c = clipOf(o, sc); const it = { type: o.type, name: o.name, start: c.start, duration: c.dur, startOffset: c.start, assetId: o.assetId || null, visible: !o.hidden, locked: !!o.locked, speed: o.speed || 1, createdAt: o.createdAt || null }; if (o.type === "audio") it.colorClass = "purple"; else if (o.type === "image" || o.type === "text") it.colorClass = "emerald"; else if (o.type === "sprite") it.colorClass = "cyan"; else if (o.type === "char") it.colorClass = (o.params && o.params.rig && o.params.rig.mode === "advance") ? "blue" : "pink"; lt.push(it); }
     if (sc.voiceAssetId) lt.push({ type: "audio", name: "Audio Track", colorClass: "purple" });
     ssSetJ(SS_KEYS.liveTracks, lt);
   } catch { }
