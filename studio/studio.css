@@ -60,7 +60,7 @@
 .sp-frame{width:44px;height:44px;object-fit:contain;background:#1c1c1c;border:1px solid #333;border-radius:6px;flex:none}
 .sp-atlas{width:100%;max-width:280px;background:#141414;border:1px solid #333;border-radius:8px;margin-top:6px}
 .ik-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.ik-grid .btn{width:100%}
+.ik-grid .btn{width:100%;font-size:12px;padding:8px 4px;white-space:normal;line-height:1.25}
 .mini-card .mc-meta { font-size: 10.5px; color: var(--muted); display: block; }
 .mini-card .mc-idx { font-size: 10px; font-weight: 700; color: var(--muted); display: block; }
 .mini-card .mc-name { font-weight: 600; display: block; }
