@@ -98,7 +98,7 @@ const ssSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else
 const ssGetJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
 const ssSetJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const TOOL_VIEW_IDS = { character: "character_studio", assets: "asset_library", ik: "anim_ik" };
-const proGateMode = () => (ssGet(SS_KEYS.gateMode) === "spec" ? "spec" : "current");
+const proGateMode = () => (ssGet(SS_KEYS.gateMode) === "current" ? "current" : "spec"); // owner decision 2026-12-01: spec Pro-gate is the default
 function projectIdFor(name, list) {
   const l = list || ssGetJ(SS_KEYS.projList, []);
   const hit = l.find(e => e.name === name);
@@ -856,7 +856,7 @@ async function autoSave() {
   try {
     project.name = $("#projectName").value.trim() || "Untitled Project";
     const all = await idbAll("projects");
-    if (!all.some(p => p.name === project.name) && !isPro() && all.length >= 2) { setSyncState("local"); return; } // Free limit: no silent 3rd project
+    if (!all.some(p => p.name === project.name) && !isPro() && proGateMode() === "current" && all.length >= 2) { setSyncState("local"); return; } // legacy Free limit (current mode only)
     const prevRec = all.find(p => p.name === project.name);
     await idbPut("projects", { ...JSON.parse(JSON.stringify(project)), savedAt: Date.now(), thumb: captureThumb() || (prevRec && prevRec.thumb) || null, isEasyMode: project.isEasyMode !== false });
     if (savedName && savedName !== project.name) { try { await idbDel("projects", savedName); } catch { /* old copy lingers */ } cloudDeleteProject(savedName); }
@@ -1494,7 +1494,7 @@ async function saveProject() {
   project.name = $("#projectName").value.trim() || "Untitled Project";
   const all = await idbAll("projects");
   const exists = all.some(p => p.name === project.name);
-  if (!exists && !isPro() && all.length >= 2) {
+  if (!exists && !isPro() && proGateMode() === "current" && all.length >= 2) {
     setNote("Free plan holds 2 projects — upgrade to Pro for unlimited projects, or save over an existing name.");
     return;
   }
@@ -2258,6 +2258,12 @@ function selectTool(id) {
   parkEraser();
   if (id === "cinema") { openModal("#cinemaModal"); return; }
   if (id === "studio") {
+    try {
+      if (proGateMode() === "spec" && !isPro() && !(fb && fb.user && fb.user.email === OWNER_EMAIL)) {
+        setNote("Upgrade your plan to edit characters.");
+        return;
+      }
+    } catch { /* plan state not ready yet */ }
     const o = selObj();
     if (o && o.type === "char") openCharStudio(o.params, o.name, o.id);
     else openCharStudio(null, "", null);
