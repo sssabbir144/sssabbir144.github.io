@@ -3436,7 +3436,7 @@ function goToolFromHome(toolId) { setView("editor"); if (toolId) selectTool(tool
 const homeStudioBtn = $("#homeStudioBtn"); if (homeStudioBtn) homeStudioBtn.addEventListener("click", () => goToolFromHome(null));
 const homeCharBtn = $("#homeCharBtn"); if (homeCharBtn) homeCharBtn.addEventListener("click", () => goToolFromHome("character"));
 const homeAssetsBtn = $("#homeAssetsBtn"); if (homeAssetsBtn) homeAssetsBtn.addEventListener("click", () => goToolFromHome("assets"));
-const homePackagesBtn = $("#homePackagesBtn"); if (homePackagesBtn) homePackagesBtn.addEventListener("click", () => openPlans());
+const homePackagesBtn = $("#homePackagesBtn"); if (homePackagesBtn) homePackagesBtn.addEventListener("click", () => openPro());
 const homeAdminBtn = $("#homeAdminBtn"); if (homeAdminBtn) homeAdminBtn.addEventListener("click", () => { const s = $("#adminUsersSection"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); });
 const homeMenuBtn = $("#homeMenuBtn"); if (homeMenuBtn) homeMenuBtn.addEventListener("click", () => { const av = $("#dashAvatar"); if (av) { av.scrollIntoView({ behavior: "smooth", block: "center" }); av.click(); } });
 
