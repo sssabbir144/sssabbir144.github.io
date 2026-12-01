@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=45">
+<link rel="stylesheet" href="studio.css?v=46">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -288,7 +288,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.9.1</div>
+    <div class="app-version" aria-hidden="true">v1.10.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -539,10 +539,24 @@
       <button class="tl-btn" data-ertool="brush" type="button">Brush</button>
       <button class="tl-btn" data-ertool="picker" type="button">Pick Colour</button>
       <button class="tl-btn" id="erClearSelBtn" type="button">Clear Selected Area</button>
+      <button class="tl-btn" id="erUndoBtn" type="button">Undo</button>
+      <button class="tl-btn" id="erRedoBtn" type="button">Redo</button>
       <label class="zoom-ctl">Size <input type="range" id="erSize" min="4" max="90" value="28"></label>
       <label class="zoom-ctl">Colour <input type="color" id="erColor" value="#F5C518"></label>
       <label class="zoom-ctl">Zoom <input type="range" id="erZoom" min="40" max="220" value="100"></label>
     </div>
+    <div class="editor-tools rg-row">
+      <span class="rg-label">🖌️ Red Glass Brush</span>
+      <button class="tl-btn active" data-rgtarget="rain" type="button">🌧️ Rain ripples</button>
+      <button class="tl-btn" data-rgtarget="river" type="button">🌊 River pond</button>
+      <button class="tl-btn active" data-rgmode="erase" type="button">Erase ➖</button>
+      <button class="tl-btn" data-rgmode="restore" type="button">Restore ➕</button>
+      <label class="zoom-ctl">Brush <input type="range" id="rgSize" min="10" max="90" value="36"></label>
+      <button class="tl-btn" id="rgArmBtn" type="button">Paint on Stage</button>
+      <button class="tl-btn" id="rgResetBtn" type="button">↺ Full Brush Mask Reset</button>
+      <span class="rg-modeline" id="rgModeLine">Mode: Erase ➖ (Red Glass will be added)</span>
+    </div>
+    <p class="er-hint">Red Glass Brush (Erase specific effects by looking at red glow) — paints on the main stage while this editor sits in the side panel: turn the effect on first in the Effect tool, choose Erase or Restore, then Paint on Stage and draw over the canvas. The red glow marks where rain ripples, jumping fish and lotus are erased.</p>
     <div class="editor-canvas" id="erCanvasWrap">
       <div class="er-stage" id="erStage">
         <canvas id="erCanvas" width="880" height="495"></canvas>
@@ -552,6 +566,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=59"></script>
+<script src="studio.js?v=60"></script>
 </body>
 </html>

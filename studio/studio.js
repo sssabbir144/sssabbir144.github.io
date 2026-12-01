@@ -648,6 +648,15 @@ function drawStage() {
     sctx.strokeRect(fxMaskDraft.x, fxMaskDraft.y, fxMaskDraft.w, fxMaskDraft.h);
     sctx.restore();
   }
+  if (!exporting && (rgArmed || panel.dataset.tool === "eraser" || panel.dataset.tool === "effect")) {
+    const stAll = [...(((sc.fx || {}).rain || {}).strokes || []), ...(((sc.fx || {}).river || {}).strokes || [])];
+    if (rgStroke) stAll.push(rgStroke);
+    if (stAll.length) {
+      sctx.save();
+      for (const s of stAll) { sctx.fillStyle = s.mode === "erase" ? "rgba(255,42,42,.30)" : "rgba(255,130,130,.13)"; for (const p of s.pts) { sctx.beginPath(); sctx.arc(p[0], p[1], s.r, 0, 7); sctx.fill(); } }
+      sctx.restore();
+    }
+  }
   if (!exporting) drawMotionPath(sctx, sc);
   sctx.restore();
   $("#stageEmpty").style.display = sc.objects.length ? "none" : "";
@@ -710,6 +719,7 @@ function drawFX(ctx, sc, fxOverride) {
     if (rv.lotus) {
       for (let i = 0; i < 5; i++) {
         const lx = zx0 + frand(i + 300) * Math.max(60, zx1 - zx0), ly = surfY + 14 + frand(i + 350) * Math.max(10, wpx - 24) + Math.sin(now * 1.4 + i * 2) * 2;
+        if (glassCovers(rv, lx, ly)) continue;
         ctx.save(); ctx.translate(lx, ly);
         ctx.fillStyle = "rgba(46,125,50,.85)"; ctx.beginPath(); ctx.ellipse(0, 3, 17, 5.5, 0, 0, 7); ctx.fill();
         ctx.fillStyle = "#f48fb1";
@@ -723,6 +733,7 @@ function drawFX(ctx, sc, fxOverride) {
         const cyc = (now / 3.4 + frand(i + 700)) % 1;
         const fx0 = zx0 + frand(i + 750) * Math.max(80, zx1 - zx0 - 80);
         const jx = fx0 + cyc * 74 - 37, jy = (surfY + 10) - Math.sin(cyc * Math.PI) * 52;
+        if (glassCovers(rv, jx, jy)) continue;
         ctx.save(); ctx.translate(jx, jy); ctx.rotate((cyc - 0.5) * 1.5);
         ctx.fillStyle = "#ff9d5c";
         ctx.beginPath(); ctx.ellipse(0, 0, 13, 5.4, 0, 0, 7); ctx.fill();
@@ -754,6 +765,7 @@ function drawFX(ctx, sc, fxOverride) {
         let sx, sy;
         if (rn.mask) { sx = rn.mask.x + frand(i + 900) * rn.mask.w; sy = rn.mask.y + frand(i + 950) * rn.mask.h; }
         else { sx = frand(i + 900) * 1280; sy = 706; }
+        if (glassCovers(rn, sx, sy)) continue;
         ctx.beginPath(); ctx.ellipse(sx, sy, 4 + ph * 8, 1.6 + ph * 2.6, 0, 0, 7); ctx.stroke();
       }
     }
@@ -777,6 +789,13 @@ function fxActive() {
   return !!(fx.rain || fx.river || fx.thunder || fx.lightningAt || (fx.shake || 0) > 0 || scene().objects.some(o => o.type === "effect" && !o.hidden));
 }
 let fxMaskMode = null, fxMaskDraft = null; // Effect tool: ripple / pond boundary drawing
+let rgTarget = "rain", rgMode = "erase", rgSize = 36, rgArmed = false, rgStroke = null; // Eraser tool: Red Glass brush over effects
+function glassCovers(eff, x, y) {
+  const st = (eff && eff.strokes) || [];
+  let inE = false, inR = false;
+  for (const s of st) for (const p of s.pts) { const dx = p[0] - x, dy = p[1] - y; if (dx * dx + dy * dy <= s.r * s.r) { if (s.mode === "erase") inE = true; else inR = true; if (inE && inR) return false; } }
+  return inE && !inR;
+}
 function ensureFxLoop() {
   if (fxRaf) return;
   const step = () => {
@@ -961,6 +980,25 @@ stageEl.addEventListener("pointerdown", (e) => {
         pushHistory();
       } else setNote("Boundary too small \u2014 drag a wider area on the canvas.");
       selectTool("effect"); drawStage();
+    };
+    stageEl.addEventListener("pointermove", mv); stageEl.addEventListener("pointerup", up);
+    return;
+  }
+  if (rgArmed && panel.dataset.tool === "eraser") {
+    const sc0 = scene();
+    if (!sc0.fx || !sc0.fx[rgTarget]) { setNote(rgTarget === "rain" ? "Turn Rain on first (Effect tool) — Red Glass paints over a live effect." : "Turn the River on first (Effect tool) — Red Glass paints over a live effect."); return; }
+    const p0 = stagePos(e);
+    stageEl.setPointerCapture(e.pointerId);
+    rgStroke = { pts: [[Math.round(p0.x), Math.round(p0.y)]], r: rgSize, mode: rgMode };
+    drawStage();
+    const mv = (ev) => { const p1 = stagePos(ev); const last = rgStroke.pts[rgStroke.pts.length - 1]; if (Math.hypot(p1.x - last[0], p1.y - last[1]) >= 12) { rgStroke.pts.push([Math.round(p1.x), Math.round(p1.y)]); drawStage(); } };
+    const up = () => {
+      stageEl.removeEventListener("pointermove", mv); stageEl.removeEventListener("pointerup", up);
+      const sc2 = scene(); const eff = sc2.fx && sc2.fx[rgTarget];
+      if (eff && rgStroke) { (eff.strokes = eff.strokes || []).push(rgStroke); pushHistory(); }
+      rgStroke = null;
+      drawStage();
+      setNote(rgMode === "erase" ? "Mode: Erase ➖ (Red Glass will be added)" : "Mode: Restore ➕ (Red Glass will be cleared)");
     };
     stageEl.addEventListener("pointermove", mv); stageEl.addEventListener("pointerup", up);
     return;
@@ -3122,7 +3160,7 @@ function erLoadBlob(blob) {
     const w = Math.max(2, Math.round(img.naturalWidth * s)), h = Math.max(2, Math.round(img.naturalHeight * s));
     for (const id of ["erCanvas", "erGuide"]) { const c = $("#" + id); c.width = w; c.height = h; }
     erCtxs().main.drawImage(img, 0, 0, w, h);
-    er.has = true; er.sel = null; er.lasso = [];
+    er.has = true; er.sel = null; er.lasso = []; er.undoStack = []; er.redoStack = [];
     $("#erHint").textContent = "Image loaded — erase the background, then Send to Studio or Export the transparent PNG.";
     URL.revokeObjectURL(url);
   };
@@ -3159,6 +3197,21 @@ function erGuideDraw() {
   }
   guide.setLineDash([]);
 }
+function erSnapPush() { try { er.undoStack = er.undoStack || []; er.redoStack = er.redoStack || []; er.undoStack.push($("#erCanvas").toDataURL()); if (er.undoStack.length > 25) er.undoStack.shift(); er.redoStack = []; } catch { } }
+function erRestoreImg(url) { const img = new Image(); img.onload = () => { const cv = $("#erCanvas"); const { main } = erCtxs(); main.save(); main.globalCompositeOperation = "source-over"; main.clearRect(0, 0, cv.width, cv.height); main.drawImage(img, 0, 0); main.restore(); }; img.src = url; }
+const erUndoBtn = $("#erUndoBtn"); if (erUndoBtn) erUndoBtn.addEventListener("click", () => { er.undoStack = er.undoStack || []; er.redoStack = er.redoStack || []; if (!er.undoStack.length) { setNote("Nothing to undo in the Photo Editor yet."); return; } er.redoStack.push($("#erCanvas").toDataURL()); erRestoreImg(er.undoStack.pop()); });
+const erRedoBtn = $("#erRedoBtn"); if (erRedoBtn) erRedoBtn.addEventListener("click", () => { er.undoStack = er.undoStack || []; er.redoStack = er.redoStack || []; if (!er.redoStack.length) { setNote("Nothing to redo in the Photo Editor."); return; } er.undoStack.push($("#erCanvas").toDataURL()); erRestoreImg(er.redoStack.pop()); });
+function rgSyncUI() {
+  $$("[data-rgtarget]").forEach(b => b.classList.toggle("active", b.dataset.rgtarget === rgTarget));
+  $$("[data-rgmode]").forEach(b => b.classList.toggle("active", b.dataset.rgmode === rgMode));
+  const ml = $("#rgModeLine"); if (ml) ml.textContent = rgMode === "erase" ? "Mode: Erase ➖ (Red Glass will be added)" : "Mode: Restore ➕ (Red Glass will be cleared)";
+  const ab = $("#rgArmBtn"); if (ab) ab.textContent = rgArmed ? "Brush Mode Off" : "Paint on Stage";
+}
+$$("[data-rgtarget]").forEach(b => b.addEventListener("click", () => { rgTarget = b.dataset.rgtarget; rgSyncUI(); }));
+$$("[data-rgmode]").forEach(b => b.addEventListener("click", () => { rgMode = b.dataset.rgmode; rgSyncUI(); setNote(rgMode === "erase" ? "Mode: Erase ➖ (Red Glass will be added)" : "Mode: Restore ➕ (Red Glass will be cleared)"); }));
+const rgSizeEl = $("#rgSize"); if (rgSizeEl) rgSizeEl.addEventListener("input", () => { rgSize = +rgSizeEl.value; });
+const rgArmEl = $("#rgArmBtn"); if (rgArmEl) rgArmEl.addEventListener("click", () => { rgArmed = !rgArmed; if (!rgArmed) setNote("Brush Mode Off"); else setNote("Paint on the stage canvas — the red glow marks where the effect is erased."); rgSyncUI(); drawStage(); });
+const rgResetEl = $("#rgResetBtn"); if (rgResetEl) rgResetEl.addEventListener("click", () => { const sc = scene(); if (sc.fx && sc.fx[rgTarget]) { sc.fx[rgTarget].strokes = []; pushHistory(); drawStage(); } setNote("Box 1: All brush masks have been reset ↺"); });
 (function erBind() {
   const cv = $("#erCanvas");
   const stamp = (p) => {
@@ -3186,6 +3239,7 @@ function erGuideDraw() {
       setNote(`Colour picked: ${hex} — the Brush now paints with it.`);
       return;
     }
+    erSnapPush();
     er.drawing = true; er.last = p;
     if (er.tool === "select") { er.sel = { x: p.x, y: p.y, w: 0, h: 0 }; erGuideDraw(); }
     else if (er.tool === "lasso") { er.lasso = [[p.x, p.y]]; erGuideDraw(); }
@@ -3211,6 +3265,7 @@ function erGuideDraw() {
 })();
 $("#erClearSelBtn").addEventListener("click", () => {
   if (!er.has) return;
+  erSnapPush();
   const { main, guide } = erCtxs();
   main.save();
   main.globalCompositeOperation = "destination-out";
