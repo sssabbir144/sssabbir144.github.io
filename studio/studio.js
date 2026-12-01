@@ -2123,19 +2123,20 @@ const PANELS = {
     </div>
     <label class="field">FPS <input type="number" id="spFps" min="1" max="30" value="12"></label>
     <button class="btn btn-panel panel-btn" id="spSliceBtn" type="button">Auto-Slice &amp; Save Sheet</button>`; },
-  sounds: () => `<h4>Sounds</h4>
+  sounds: () => { const isAdm = (() => { try { return !!(fb && fb.user && fb.user.email === OWNER_EMAIL); } catch { return false; } })(); return `<h4>Sounds</h4>
     <div class="chip-row">${["All", "BGM", "SFX", "Voice"].map(f => `<button class="chip${soundFilter === f ? " active" : ""}" type="button" data-sfilter="${f}">${f}</button>`).join("")}</div>
-    ${soundFilter !== "Voice" ? AUDIO_TRACKS.filter(t => soundFilter === "All" || t.kind === soundFilter).map(t => `
-    <div class="mini-card" style="margin-bottom:9px"><span class="mc-ico">${t.kind === "BGM" ? "🎵" : "🔊"}</span><span class="mc-name">${t.name}</span><span class="pro-tag">${t.kind}</span>
+    ${soundFilter !== "Voice" ? allTracks().filter(t => soundFilter === "All" || t.kind === soundFilter).map(t => `
+    <div class="mini-card" style="margin-bottom:9px"><span class="mc-ico">${t.kind === "BGM" ? "🎵" : "🔊"}</span><span class="mc-name">${t.name}</span><span class="mc-meta">${fmt(t.dur || 0)} · ${t.mood || t.kind}</span><span class="pro-tag">${t.kind}</span>
       <button class="btn btn-panel panel-btn" data-tpreview="${t.id}" type="button">▶ Preview</button>
-      <button class="btn btn-accent panel-btn" data-tadd="${t.id}" type="button">+ Add to Timeline</button></div>`).join("") : ""}
+      <button class="btn btn-accent panel-btn" data-tadd="${t.id}" type="button">+ Add to Timeline</button>
+      ${t.user && isAdm ? `<button class="btn btn-panel panel-btn" data-tdel="${t.id}" type="button">Delete Global Cloud Sound</button>` : ""}</div>`).join("") : ""}
     ${soundFilter === "All" || soundFilter === "Voice" ? `<h4 style="margin-top:14px">Voice</h4>
     <p class="panel-sub">Record your voice or upload audio — it becomes this scene's voice track and plays during playback.</p>
     <button class="btn btn-accent panel-btn" id="recordBtn" type="button">● Record Voice</button>
     <div id="recordOut"></div>
     <label class="btn btn-panel panel-btn" style="display:block;text-align:center;cursor:pointer">Upload Audio
       <input type="file" accept="audio/*" id="audioUpload" hidden></label>
-    <div id="audioOut"></div>` : ""}`,
+    <div id="audioOut"></div>` : ""}`; },
   ik: () => {
     const o = selObj();
     const pose = (o && o.pose) || { arm: 0, leg: 0, head: 0, lean: 0 };
@@ -2169,12 +2170,12 @@ const PANELS = {
 };
 /* ---------------- Starter audio library (synthesised, stored as assets) ---------------- */
 const AUDIO_TRACKS = [
-  { id: "bgm-happy", name: "Happy Morning", kind: "BGM", dur: 8 },
-  { id: "bgm-calm", name: "Calm Evening", kind: "BGM", dur: 8 },
-  { id: "bgm-adventure", name: "Adventure Day", kind: "BGM", dur: 8 },
-  { id: "sfx-rain", name: "Rain", kind: "SFX", dur: 5 },
-  { id: "sfx-birds", name: "Morning Birds", kind: "SFX", dur: 5 },
-  { id: "sfx-thunder", name: "Thunder", kind: "SFX", dur: 4 }
+  { id: "bgm-happy", name: "Happy Morning", kind: "BGM", dur: 8, mood: "Upbeat" },
+  { id: "bgm-calm", name: "Calm Evening", kind: "BGM", dur: 8, mood: "Calm" },
+  { id: "bgm-adventure", name: "Adventure Day", kind: "BGM", dur: 8, mood: "Upbeat" },
+  { id: "sfx-rain", name: "Rain", kind: "SFX", dur: 5, mood: "Calm" },
+  { id: "sfx-birds", name: "Morning Birds", kind: "SFX", dur: 5, mood: "Peaceful" },
+  { id: "sfx-thunder", name: "Thunder", kind: "SFX", dur: 4, mood: "Cinematic" }
 ];
 let soundFilter = "All";
 let userTracks = [];
@@ -2285,6 +2286,16 @@ function wirePanel() {
   $$("[data-sfilter]", panel).forEach(b => b.addEventListener("click", () => { soundFilter = b.dataset.sfilter; selectTool("sounds"); }));
   $$("[data-tpreview]", panel).forEach(b => b.addEventListener("click", () => previewTrack(b.dataset.tpreview)));
   $$("[data-tadd]", panel).forEach(b => b.addEventListener("click", () => addSceneAudio(b.dataset.tadd)));
+  $$("[data-tdel]", panel).forEach(b => b.addEventListener("click", async () => {
+    const t = userTracks.find(x => x.id === b.dataset.tdel);
+    if (!t) return;
+    try { await idbDel("library", t.id); if (t.assetId) await idbDel("assets", t.assetId); } catch { }
+    libraryItems = libraryItems.filter(i => i.id !== t.id);
+    delete trackBlobs[t.id];
+    await loadLibrary();
+    setNote(`"${t.name}" deleted from the sound library.`);
+    selectTool("sounds");
+  }));
   $$("[data-bg]", panel).forEach(c => c.addEventListener("click", () => {
     scene().bg = c.dataset.bg; scene().bgAsset = null; scene().bgVideoAsset = null; pushHistory(); drawStage();
     setNote("Background set for this scene.");
@@ -2376,6 +2387,10 @@ async function loadLibrary() {
     mirrorCustomSheets();
   } catch { /* library caches are best-effort */ }
   userTracks = libraryItems.filter(i => i.kind === "audiotrack").map(i => ({ id: i.id, name: i.name, kind: i.akind || "BGM", dur: i.dur || 5, assetId: i.assetId, user: true }));
+  try {
+    ssSetJ("SS_CACHED_SOUND_LIBRARY_V1", libraryItems.filter(i => i.kind === "audiotrack").map(i => ({ id: i.id, name: i.name, kind: i.akind || "BGM", durationSec: i.dur || 5, createdAt: i.at || 0 })));
+    ssSetJ("SS_CACHED_AUDIO_LIBRARY_V1", allTracks().map(t => ({ title: t.name, duration: fmt(t.dur || 0), durationSec: t.dur || 0, mood: t.mood || null, kind: t.kind })));
+  } catch { }
 }
 function blobToDataURL(blob) {
   return new Promise((res) => {

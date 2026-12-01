@@ -59,6 +59,7 @@
 .sp-strip{display:flex;gap:4px;overflow-x:auto;padding:6px 0;width:100%}
 .sp-frame{width:44px;height:44px;object-fit:contain;background:#1c1c1c;border:1px solid #333;border-radius:6px;flex:none}
 .sp-atlas{width:100%;max-width:280px;background:#141414;border:1px solid #333;border-radius:8px;margin-top:6px}
+.mini-card .mc-meta { font-size: 10.5px; color: var(--muted); display: block; }
 .mini-card .mc-idx { font-size: 10px; font-weight: 700; color: var(--muted); display: block; }
 .mini-card .mc-name { font-weight: 600; display: block; }
 .pro-tag { display: inline-block; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 800; border-radius: 5px; padding: 1.5px 6px; margin-top: 5px; letter-spacing: .4px; }
