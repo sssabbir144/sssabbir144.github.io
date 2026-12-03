@@ -657,3 +657,11 @@ body.view-editor .studio-wrap { margin-top: calc(var(--nav-h) + 48px + env(safe-
 .dash-topbar { top: calc(var(--nav-h) + 40px + env(safe-area-inset-top, 0px)); }
 #dashboard, #studioApp { scroll-margin-top: calc(104px + env(safe-area-inset-top, 0px)); }
 .landing-hero { padding-top: calc(106px + env(safe-area-inset-top, 0px)); }
+
+/* App mode (owner's order, 2026-12-03) — the Ss Animation app shell adds .ssapp to <html>: the website nav row is gone and the whole top stack rises to the Ss Pro home level (status-bar clearance + a small gap). Without .ssapp (the website) nothing changes. */
+html.ssapp #siteNav { display: none; }
+html.ssapp #dashboard { padding-top: calc(48px + env(safe-area-inset-top, 0px)); }
+html.ssapp body.view-editor .studio-wrap { margin-top: calc(48px + env(safe-area-inset-top, 0px)); }
+html.ssapp .dash-topbar { top: calc(40px + env(safe-area-inset-top, 0px)); }
+html.ssapp #dashboard, html.ssapp #studioApp { scroll-margin-top: calc(48px + env(safe-area-inset-top, 0px)); }
+html.ssapp .landing-hero { padding-top: calc(48px + env(safe-area-inset-top, 0px)); }
