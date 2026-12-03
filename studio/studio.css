@@ -649,3 +649,11 @@ button.autosave-badge:hover { filter: brightness(1.15); }
 .alt-signin-head h3 { color: var(--accent); }
 .alt-signin-card .btn { border-radius: 999px; }
 .gate-form input { border-radius: 12px; }
+
+/* Top spacing (owner's order, 2026-12-03) — the fixed nav drops clear of the phone status bar; the whole top stack (dashboard, editor, landing hero, sticky bar, anchor offset) shifts down by the same amount, so the rows keep their even spacing */
+#siteNav { padding-top: calc(34px + env(safe-area-inset-top, 0px)); }
+#dashboard { padding-top: calc(var(--nav-h) + 48px + env(safe-area-inset-top, 0px)); }
+body.view-editor .studio-wrap { margin-top: calc(var(--nav-h) + 48px + env(safe-area-inset-top, 0px)); }
+.dash-topbar { top: calc(var(--nav-h) + 40px + env(safe-area-inset-top, 0px)); }
+#dashboard, #studioApp { scroll-margin-top: calc(104px + env(safe-area-inset-top, 0px)); }
+.landing-hero { padding-top: calc(106px + env(safe-area-inset-top, 0px)); }
