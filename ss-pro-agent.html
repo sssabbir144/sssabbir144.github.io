@@ -125,6 +125,9 @@
     .carousel figure{margin:0;flex:0 1 auto;max-width:92vw;scroll-snap-align:start;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-align:center}
     .carousel img{border-radius:10px;display:block}
     .carousel figcaption{color:var(--muted);font-size:13px;margin-top:10px}
+    .carousel figure.shot{flex:0 0 248px;max-width:74vw}
+    .carousel figure.shot img{width:100%;height:auto}
+    @media (max-width:560px){.carousel figure.shot{flex-basis:196px}}
     .store-sec{padding:26px 0 4px}
     .store-sec h2{font-size:22px;margin:0 0 12px}
     .store-sec p,.store-sec li{color:#e8e8e8;line-height:1.65}
@@ -181,13 +184,29 @@
       <section class="store-sec" aria-label="Preview">
         <h2>Preview</h2>
         <div class="carousel">
-          <figure>
-            <img src="assets/ss-pro-agent-icon.webp" alt="Ss Pro Agent app icon, large" width="220" height="220" style="max-width:100%;height:auto" loading="lazy">
-            <figcaption>The Ss Pro Agent app icon</figcaption>
+          <figure class="shot">
+            <img src="assets/ss-pro-shot-home.webp" alt="Ss Pro Agent home screen with terminal, bridge, themes, settings and packages buttons" width="640" height="1285" loading="lazy">
+            <figcaption>Home — terminal, bridge and every agent one tap away</figcaption>
           </figure>
-          <figure>
-            <img src="assets/ss-pro-agents.webp" alt="The six AI agent logos inside Ss Pro Agent" width="560" height="124" style="max-width:100%;height:auto" loading="lazy">
-            <figcaption>Six AI agents in one app — Antigravity, Claude Code, OpenCode, Codex, Hermes and OpenClaw</figcaption>
+          <figure class="shot">
+            <img src="assets/ss-pro-shot-agents.webp" alt="The six AI agents inside Ss Pro Agent: Antigravity, Claude Code, OpenCode, Codex, OpenClaw and Hermes" width="640" height="1285" loading="lazy">
+            <figcaption>Six AI agents, each with its own ready chat</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/ss-pro-shot-chat.webp" alt="OpenCode chat inside Ss Pro Agent answering with a results table on the phone" width="640" height="1285" loading="lazy">
+            <figcaption>Real agent chat — OpenCode working on the phone</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/ss-pro-shot-packages.webp" alt="Ss Pro Agent Packages screen with one-time Pro and Advance prices" width="640" height="1285" loading="lazy">
+            <figcaption>Packages — one-time Pro and Advance, no subscription</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/ss-pro-shot-settings.webp" alt="Ss Pro Agent Settings and Preferences screen with account, packages, themes and servers" width="640" height="1285" loading="lazy">
+            <figcaption>Settings &amp; Preferences — themes, servers and sound</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/ss-pro-shot-settings-2.webp" alt="Ss Pro Agent settings with backups, data loss protection, privacy policy and diagnostics" width="640" height="1285" loading="lazy">
+            <figcaption>Backups, privacy and diagnostics built in</figcaption>
           </figure>
         </div>
       </section>
