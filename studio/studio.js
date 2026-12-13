@@ -99,7 +99,7 @@ const ssSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else
 const ssGetJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
 const ssSetJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const TOOL_VIEW_IDS = { character: "character_studio", assets: "asset_library", ik: "anim_ik" };
-const SS_CINEMA_URL = "https://www.gotocinema.net"; // Cinema tool: external site (spec: id "movie", isExternal) — one place to change the destination
+const SS_CINEMA_URL = "https://youtube.com/@ssanimation7888"; // Cinema tool opens the owner's YouTube channel (owner decision 2026-12-13) — one place to change the destination
 const SS_PAYMENT_NUMBER = "01313950953"; // Pro payment number (bKash / Nagad / Rocket, Personal) — the ONLY place it lives; final confirmation pending
 const SS_PLANS = { "Pro — 30 Days · ৳200": { amount: 200, days: 30 }, "Pro — 6 Months · ৳1000": { amount: 1000, days: 180 }, "Pro — 1 Year · ৳2000": { amount: 2000, days: 365 } };
 const proGateMode = () => (ssGet(SS_KEYS.gateMode) === "current" ? "current" : "spec"); // owner decision 2026-12-01: spec Pro-gate is the default
