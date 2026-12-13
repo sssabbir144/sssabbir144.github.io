@@ -1945,6 +1945,7 @@ function setView(v) {
    The Boss app (v1.1.2) calls window.ssGoHome() from the phone back button:
    true = the press was consumed (went back a step); false = already home. */
 function ssGoHome() {
+  if (approvalPending) return true;
   const alt = $("#altSigninPanel");
   if (alt && !alt.hidden) { alt.hidden = true; return true; }
   const openModal = $$(".modal-backdrop").find(m => !m.hidden);
@@ -3270,6 +3271,7 @@ async function flushPaymentQueue() {
 const payNumEl = $("#payNumber"); if (payNumEl) payNumEl.textContent = SS_PAYMENT_NUMBER;
 let accountDisabled = false;
 let blockedNotice = false;
+let approvalPending = false;
 let trialActive = false;
 
 /* ---------------- Admin: payment requests ---------------- */
@@ -3376,7 +3378,8 @@ async function loadAdminUsers() {
     const grantMap = {}; if (gSnap) gSnap.forEach(d => { const g = d.data(); if (g.expiresAt && g.expiresAt > Date.now()) grantMap[(g.email || d.id || "").toLowerCase()] = g; });
     const users = [];
     uSnap.forEach(d => users.push({ uid: d.id, ...d.data() }));
-    users.sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0));
+    const isPendingRow = u => u.email !== OWNER_EMAIL && u.approved !== true;
+    users.sort((a, b) => (isPendingRow(b) - isPendingRow(a)) || ((b.lastLogin || 0) - (a.lastLogin || 0)));
     list.innerHTML = "";
     if (!users.length) { note.textContent = "No users yet."; list.appendChild(note); return; }
     for (const u of users) {
@@ -3389,6 +3392,7 @@ async function loadAdminUsers() {
       const l1 = document.createElement("strong"); l1.textContent = email;
       const badge = document.createElement("span"); badge.className = "dash-badge"; badge.textContent = plan; badge.style.marginLeft = "8px";
       l1.appendChild(badge);
+      if (!isOwnerRow && u.approved !== true) { const b = document.createElement("span"); b.className = "dash-badge"; b.textContent = "PENDING"; b.style.marginLeft = "6px"; l1.appendChild(b); }
       if (u.disabled) { const b = document.createElement("span"); b.className = "dash-badge"; b.textContent = "DISABLED"; b.style.marginLeft = "6px"; l1.appendChild(b); }
       if (blockedSet.has(email.toLowerCase())) { const b = document.createElement("span"); b.className = "dash-badge"; b.textContent = "BLOCKED"; b.style.marginLeft = "6px"; l1.appendChild(b); }
       if (grant) { const b = document.createElement("span"); b.className = "dash-badge"; b.textContent = "TRIAL"; b.style.marginLeft = "6px"; l1.appendChild(b); }
@@ -3402,6 +3406,15 @@ async function loadAdminUsers() {
       row.appendChild(info);
       if (!isOwnerRow) {
         const actions = document.createElement("div"); actions.className = "admin-user-actions";
+        if (u.approved !== true) {
+          const allow = document.createElement("button"); allow.type = "button"; allow.className = "btn btn-accent"; allow.textContent = "Allow";
+          allow.addEventListener("click", async () => {
+            allow.disabled = true;
+            try { await updateDoc(doc(fb.db, "users", u.uid), { approved: true }); setNote(`${email} allowed — they can enter Ss Animation now.`); loadAdminUsers(); }
+            catch { allow.disabled = false; setNote("Could not allow the user — check the connection and Firestore rules."); }
+          });
+          actions.appendChild(allow);
+        }
         const dis = document.createElement("button"); dis.type = "button"; dis.className = "btn btn-panel"; dis.textContent = u.disabled ? "Enable" : "Disable";
         dis.addEventListener("click", async () => {
           dis.disabled = true;
@@ -3843,6 +3856,7 @@ const vob = $("#voiceBtn"); if (vob) vob.addEventListener("click", () => selectT
 const msb = $("#manageSubBtn"); if (msb) msb.addEventListener("click", () => openPro());
 const dpb = $("#dashPayBtn"); if (dpb) dpb.addEventListener("click", () => openPro());
 const dlb = $("#dashLogoutBtn"); if (dlb) dlb.addEventListener("click", () => { signOutUser(); });
+const gpso = $("#gatePendingSignOut"); if (gpso) gpso.addEventListener("click", () => { signOutUser(); });
 $("#powerBtn").addEventListener("click", () => { signOutUser(); });
 /* Account menu on the dashboard avatar (owner's order): tap avatar → name + email + Sign out */
 (() => {
@@ -4243,11 +4257,18 @@ const firebaseConfig = {
 let fb = null, userPlan = "free", cloudOk = false, lastCloudSave = 0;
 const isPro = () => userPlan === "pro";
 function gateStatus(t) { const el = $("#gateStatus"); if (el) el.textContent = t || ""; }
+function setPendingGate(on) {
+  const p = $("#gatePending"), gb = $("#googleGateBtn"), at = $("#altSigninToggle");
+  if (p) p.hidden = !on;
+  if (gb) gb.style.display = on ? "none" : "";
+  if (at && on) at.style.display = "none";
+}
 function dismissGate() {
   const g = $("#loginGate");
   const at = $("#altSigninToggle"), ap = $("#altSigninPanel");
   if (at) at.style.display = "none";
   if (ap) ap.hidden = true;
+  setPendingGate(false);
   g.classList.add("hide");
   document.body.classList.remove("gate-open");
   setTimeout(() => { g.style.display = "none"; }, 480);
@@ -4299,7 +4320,7 @@ function personalize(user) {
   if (me) me.textContent = user.email || "";
 }
 async function onUser(user) {
-  if (!user) { if (fb) fb.user = null; trialActive = false; refreshAdminPayVisibility(); ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(blockedNotice ? "This account has been blocked. Please contact support." : ""); blockedNotice = false; showGate(); return; }
+  if (!user) { if (fb) fb.user = null; trialActive = false; approvalPending = false; setPendingGate(false); refreshAdminPayVisibility(); ssSet(SS_KEYS.page, "login"); setView("home"); gateStatus(blockedNotice ? "This account has been blocked. Please contact support." : ""); blockedNotice = false; showGate(); return; }
   fb.user = user;
   if (user.email && user.email !== OWNER_EMAIL) {
     try {
@@ -4308,6 +4329,37 @@ async function onUser(user) {
       if (bsnap.exists()) { blockedNotice = true; await signOutUser(); return; }
     } catch { /* blocked list unreadable (rules pending) — fail open */ }
   }
+  if (user.email !== OWNER_EMAIL) {
+    /* Approval-first (owner's decision 2026-12-13, Ss Pro pattern): a new
+       account stays pending until the owner taps Allow in Admin → Users.
+       Fail-closed for non-owners; the owner is never gated. */
+    let approved = false, verifyFailed = false;
+    try {
+      const { doc, getDoc, setDoc } = fb.fsM;
+      const ref = doc(fb.db, "users", user.uid);
+      const snap0 = await getDoc(ref);
+      if (!snap0.exists()) {
+        await setDoc(ref, {
+          name: user.displayName || "", email: user.email || "", photo: user.photoURL || "",
+          lastLogin: Date.now(), createdAt: Date.now(), approved: false
+        });
+      } else {
+        approved = snap0.data().approved === true;
+        if (!approved) { try { await setDoc(ref, { lastLogin: Date.now() }, { merge: true }); } catch { } }
+      }
+    } catch { verifyFailed = true; }
+    if (!approved) {
+      approvalPending = true;
+      refreshAdminPayVisibility();
+      ssSet(SS_KEYS.page, "login");
+      setView("home");
+      showGate();
+      setPendingGate(true);
+      gateStatus(verifyFailed ? "We could not verify your account yet — please check your connection and sign in again." : "");
+      return;
+    }
+  }
+  approvalPending = false;
   refreshAdminPayVisibility();
   const wantPage = ssGet(SS_KEYS.page), wantProj = ssGet(SS_KEYS.openedProj);
   dismissGate();

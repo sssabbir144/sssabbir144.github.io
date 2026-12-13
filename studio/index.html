@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=59">
+<link rel="stylesheet" href="studio.css?v=60">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -40,6 +40,11 @@
       Continue with Google
     </button>
     <p class="login-status" id="gateStatus" aria-live="polite"></p>
+    <div class="gate-pending" id="gatePending" hidden>
+      <p class="gate-pending-title">Awaiting approval</p>
+      <p class="gate-pending-text">Your account is waiting for the owner's approval. You will be able to enter Ss Animation as soon as you are allowed.</p>
+      <button class="btn btn-panel gate-pending-signout" id="gatePendingSignOut" type="button">Sign out</button>
+    </div>
   </div>
 </div>
 <button type="button" class="alt-signin-toggle" id="altSigninToggle">Sign in with Email or Phone</button>
@@ -361,7 +366,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.29.0</div>
+    <div class="app-version" aria-hidden="true">v1.30.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -649,6 +654,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=76"></script>
+<script src="studio.js?v=77"></script>
 </body>
 </html>
