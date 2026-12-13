@@ -3868,6 +3868,20 @@ $("#powerBtn").addEventListener("click", () => { signOutUser(); });
   document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu.hidden = true; });
   if (out) out.addEventListener("click", () => { menu.hidden = true; signOutUser(); });
+  const prof = $("#acctProfileBtn");
+  if (prof) prof.addEventListener("click", () => {
+    menu.hidden = true;
+    const u = fb && fb.user;
+    const line = $("#profilePlanLine"), note = $("#profileNote"), gbtn = $("#googleSignInBtn");
+    const planTxt = u && u.email === OWNER_EMAIL ? "Admin (Owner)" : (isPro() ? (trialActive ? "Pro — Trial" : "Pro") : "Free");
+    if (line) {
+      line.textContent = u ? `${u.displayName || "Ss Animation"} · ${u.email || ""} — Plan: ` : "Plan: ";
+      const st = document.createElement("strong"); st.textContent = planTxt; line.appendChild(st);
+    }
+    if (gbtn) gbtn.hidden = !!u;
+    if (note) note.textContent = u ? "Your projects are saved in this browser and backed up to your account." : "Sign in to save your projects to your account.";
+    openModal("#profileModal");
+  });
 })();
 $("#newProjBtn").addEventListener("click", newProject);
 $("#createProjBtn").addEventListener("click", newProject);

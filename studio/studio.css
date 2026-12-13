@@ -673,3 +673,6 @@ html.ssapp .landing-hero { padding-top: calc(6px + env(safe-area-inset-top, 0px)
 .gate-pending-title { margin: 0 0 8px; color: var(--accent); font-size: 20px; font-weight: 800; }
 .gate-pending-text { margin: 0 0 16px; color: #e8e8e8; font-size: 14.5px; line-height: 1.55; }
 .gate-pending-signout { border-radius: 999px; padding: 10px 26px; }
+
+/* Account menu: Profile button above Sign out */
+.acct-profile { width: 100%; margin-bottom: 8px; }

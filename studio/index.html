@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site-final-v2.css?v=20261029-6">
-<link rel="stylesheet" href="studio.css?v=60">
+<link rel="stylesheet" href="studio.css?v=61">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Ss Animation","url":"https://sssabbir144.github.io/studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","browserRequirements":"Requires JavaScript","offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 30 days","price":"200","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 6 months","price":"1000","priceCurrency":"BDT"},{"@type":"Offer","name":"Pro — 1 year","price":"2000","priceCurrency":"BDT"}]}
 </script>
@@ -154,6 +154,7 @@
           <div class="acct-menu" id="acctMenu" hidden>
             <p class="acct-name" id="acctMenuName">Ss Animation</p>
             <p class="acct-email" id="acctMenuEmail"></p>
+            <button class="btn btn-panel acct-profile" id="acctProfileBtn" type="button">Profile</button>
             <button class="btn btn-panel acct-signout" id="acctSignOutBtn" type="button">Sign out</button>
           </div>
         </div>
@@ -366,7 +367,7 @@
       </div>
     </div>
     <p class="studio-note" id="saveNote" role="status"></p>
-    <div class="app-version" aria-hidden="true">v1.30.0</div>
+    <div class="app-version" aria-hidden="true">v1.31.0</div>
   </section>
 
   <!-- ============ PRICING ============ -->
@@ -508,9 +509,9 @@
 <div class="modal-backdrop" id="profileModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
     <div class="modal-head"><h3 id="profileTitle">Profile</h3><button class="icon-x" data-close type="button" aria-label="Close">✕</button></div>
-    <p class="modal-sub">Plan: <strong>Free Plan</strong> · 2 projects</p>
+    <p class="modal-sub" id="profilePlanLine">Plan: <strong>Free</strong></p>
     <button class="btn btn-panel btn-block" id="googleSignInBtn" type="button">Sign in with Google</button>
-    <p class="modal-note">Accounts and cloud backup switch on with the Pro update — projects you save now stay safely in this browser.</p>
+    <p class="modal-note" id="profileNote">Sign in to save your projects to your account.</p>
     <div class="modal-actions"><button class="btn btn-accent" data-close type="button">Done</button></div>
   </div>
 </div>
@@ -654,6 +655,6 @@
     </div>
   </div>
 </div>
-<script src="studio.js?v=77"></script>
+<script src="studio.js?v=78"></script>
 </body>
 </html>
