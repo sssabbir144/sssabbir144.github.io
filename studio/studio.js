@@ -65,19 +65,6 @@ const BG_LIST = [
   ["village", "Village"], ["city", "City Street"], ["forest", "Forest"],
   ["river", "River Side"], ["home", "Home Room"], ["school", "School"]];
 /* 49 library props: [emoji, name, isPro] */
-const PROP_LIST = [
-  ["📺", "TV", 0], ["🌀", "Fan", 0], ["🪑", "Chair", 0], ["🪟", "Window", 0], ["🛋️", "Sofa", 0],
-  ["🌳", "Tree", 0], ["🏠", "House", 0], ["🚗", "Car", 0], ["🚲", "Bike", 0], ["📱", "Mobile", 0],
-  ["💡", "Lamp", 0], ["📚", "Books", 0], ["🪴", "Plant", 0], ["🛏️", "Bed", 0], ["🚪", "Door", 0],
-  ["⏰", "Clock", 0], ["📻", "Radio", 0], ["🍎", "Apple", 0], ["🚦", "Traffic Light", 0], ["🏫", "School", 0],
-  ["☂️", "Umbrella", 0], ["🔦", "Torch", 0], ["🗑️", "Dustbin", 0], ["📫", "Postbox", 0], ["🚧", "Barrier", 0],
-  ["☁️", "Cloud", 0], ["🌻", "Sunflower", 0], ["🎈", "Balloon", 0], ["🛒", "Cart", 0], ["⚽", "Ball", 0],
-  ["💻", "Laptop", 1], ["🖥️", "Computer", 1], ["📷", "Camera", 1], ["🎸", "Guitar", 1], ["🚀", "Rocket", 1],
-  ["⛵", "Boat", 1], ["🚂", "Train", 1], ["✈️", "Plane", 1], ["🏰", "Castle", 1], ["🌴", "Palm Tree", 1],
-  ["⛲", "Fountain", 1], ["🌉", "Bridge", 1], ["🏥", "Hospital", 1], ["🎡", "Ferris Wheel", 1], ["🚁", "Helicopter", 1],
-  ["🧸", "Teddy Bear", 1], ["🌈", "Rainbow", 1], ["⭐", "Star", 1], ["🎁", "Gift Box", 1]];
-const VEHICLE_LIST = [["🚗", "Car", 0], ["🚲", "Bike", 0], ["🚌", "Bus", 0], ["🚑", "Ambulance", 0], ["🚓", "Police Car", 1], ["🛵", "Scooter", 0]];
-const ANIMAL_LIST = [["🐶", "Dog", 0], ["🐱", "Cat", 0], ["🐦", "Bird", 0], ["🐴", "Horse", 1], ["🐰", "Bunny", 0], ["🐸", "Frog", 0]];
 
 /* ---------------- Project state ---------------- */
 function freshScene(name) { return { id: nid("sc"), name, duration: 5, bg: null, objects: [], voiceAssetId: null, audio: [] }; }
@@ -905,26 +892,6 @@ let spriteStripId = null, spriteAtlas = false;
 function mirrorCustomSheets() {
   try { ssSetJ("SS_CUSTOM_SPRITE_SHEETS_V1", libraryItems.filter(i => i.kind === "spritesheet").map(i => ({ id: i.id, name: i.name, cols: i.cols, rows: i.rows, fps: i.fps, frameCount: i.frameCount, createdAt: i.at || 0 }))); } catch { }
 }
-async function addCustomSpriteSheet(file, name, cols, rows, fps) {
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-  try { await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; }); }
-  catch { setNote("That image could not be read — try a PNG or JPG sprite sheet."); return; }
-  const fw = Math.floor(img.naturalWidth / cols), fh = Math.floor(img.naturalHeight / rows);
-  if (fw < 4 || fh < 4) { setNote("That sheet is too small for this grid — try fewer columns or rows."); return; }
-  const frames = [], S = Math.max(fw, fh);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const cv = document.createElement("canvas"); cv.width = cv.height = S;
-    cv.getContext("2d").drawImage(img, c * fw, r * fh, fw, fh, (S - fw) / 2, (S - fh) / 2, fw, fh);
-    frames.push(cv.toDataURL("image/png"));
-  }
-  const rec = { id: nid("sp"), kind: "spritesheet", name, cols, rows, fps, frameCount: frames.length, frames, at: Date.now() };
-  try { await idbPut("library", rec); } catch { setNote("The sheet was sliced but could not be saved on this device."); }
-  libraryItems.push(rec);
-  mirrorCustomSheets();
-  setNote(`Sprite sheet "${name}" sliced into ${frames.length} frames at ${fps} fps — Add to Timeline when ready.`);
-  selectTool("sprite");
-}
 function drawAtlasCanvases() {
   $$("[data-atlas]", panel).forEach(cv => {
     const sh = libraryItems.find(i => i.id === cv.dataset.atlas);
@@ -954,13 +921,6 @@ function wireSprite() {
   }));
   const ab = $("#spAtlasBtn");
   if (ab) ab.addEventListener("click", () => { spriteAtlas = !spriteAtlas; selectTool("sprite"); });
-  const sb = $("#spSliceBtn");
-  if (sb) sb.addEventListener("click", () => {
-    const f = $("#spFile").files && $("#spFile").files[0];
-    if (!f) { setNote("Choose a sprite sheet image first (Upload Sprite Frames)."); return; }
-    const name = ($("#spName").value || "").trim() || f.name.replace(/\.[^.]+$/, "") || "Sprite Animation";
-    addCustomSpriteSheet(f, name, Math.min(12, Math.max(1, +$("#spCols").value || 4)), Math.min(12, Math.max(1, +$("#spRows").value || 2)), Math.min(30, Math.max(1, +$("#spFps").value || 12)));
-  });
   if (spriteAtlas) drawAtlasCanvases();
 }
 function stagePos(evt) {
@@ -1113,10 +1073,6 @@ function addCharacter(name) {
     x: 640, y: 430, scale: p.baby ? 0.62 : 1, rot: 0, flip: false, op: 1
   });
   setNote(`${name} added to the scene — drag to move, ◆ Keyframe to animate.`);
-}
-function addProp(emoji, name) {
-  addObject({ type: "prop", name, emoji, x: 640, y: 420, scale: 1, rot: 0, flip: false, op: 1 });
-  setNote(`${name} added to the scene.`);
 }
 async function addImageFile(file) {
   if (!file.name) { try { file = new File([file], "image.png", { type: file.type || "image/png" }); } catch { /* fname below still covers the note */ } }
@@ -2031,12 +1987,6 @@ function packCard(p) {
   const url = first && first.blob ? URL.createObjectURL(first.blob) : "";
   return `<div class="pack-card clickable" data-pack="${p.id}"><div class="pack-thumb">${url ? `<img src="${url}" alt="">` : `<span class="pack-thumb-ico">▦</span>`}</div><div class="pack-meta"><span class="pack-name">📁 ${p.name}</span><span class="pack-views">▦ ${views.length} Views</span></div></div>`;
 }
-function propCard(v) {
-  const [emoji, name, pro] = v;
-  return `<div class="mini-card clickable" data-prop="${emoji}|${name}|${pro ? 1 : 0}">
-    <span class="mc-ico">${emoji}</span><span class="mc-name">${name}</span>
-    ${pro ? `<span class="lock-tag">🔒 PRO</span>` : `<span class="mc-add">+ Add to canvas</span>`}</div>`;
-}
 function libCard(it, action, label, num) {
   const url = it.blob ? URL.createObjectURL(it.blob) : "";
   return `<div class="mini-card clickable" data-lib="${action}|${it.id}">
@@ -2172,14 +2122,9 @@ const PANELS = {
     ${note("Effects belong to this scene — switch scenes to give each one its own weather.")}`;
   },
   assets: () => `<h4>Asset Library</h4>
-    <p class="panel-sub">49 props for your scenes — tap to add. 🔒 Pro assets unlock with a plan.</p>
+    <p class="panel-sub">Your own assets for your scenes — tap to add. 🔒 Pro assets unlock with a plan.</p>
     ${libraryItems.filter(i => i.kind !== "combo" && !i.packId).length ? `<p class="panel-sub"><strong>Owner's library</strong> — newest first; backgrounds also appear in the Media Library.</p>
     <div class="card-grid">${libraryItems.filter(i => i.kind !== "combo" && !i.packId).sort((a, b) => (b.at || 0) - (a.at || 0)).map((i, ix) => libCard(i, i.kind === "background" ? "bg" : i.kind, i.kind === "background" ? "Set as background" : "+ Add to canvas", String(ix + 1).padStart(2, "0"))).join("")}</div>` : `<p class="panel-sub"><strong>Owner's library</strong> — empty for now. Upload your first asset below and it will appear here, newest first.</p>`}
-    <div class="card-grid">${PROP_LIST.map(propCard).join("")}</div>
-    <p class="panel-sub" style="margin-top:12px"><strong>Vehicles</strong></p>
-    <div class="card-grid">${VEHICLE_LIST.map(propCard).join("")}</div>
-    <p class="panel-sub" style="margin-top:12px"><strong>Animals</strong></p>
-    <div class="card-grid">${ANIMAL_LIST.map(propCard).join("")}</div>
     <details class="lib-manager">
       <summary>Owner Library — add your own assets</summary>
       <label class="field">Asset image <input type="file" id="libFile" accept="image/*"></label>
@@ -2208,31 +2153,22 @@ const PANELS = {
       ${spriteStripId === sh.id ? `<div class="sp-strip">${(sh.frames || []).map(f => `<img class="sp-frame" src="${f}" alt="">`).join("")}</div>` : ""}
       ${spriteAtlas ? `<canvas class="sp-atlas" data-atlas="${sh.id}" width="${(sh.cols || 1) * 46}" height="${(sh.rows || 1) * 46}"></canvas>
       <button class="btn btn-panel panel-btn" data-parts="${sh.id}" type="button">Export parts</button>` : ""}
-    </div>`).join("") : `<p class="panel-sub">No custom sheets yet — slice your first sheet below.</p>`}
+    </div>`).join("") : `<p class="panel-sub">No custom sheets yet.</p>`}
     <button class="btn btn-panel panel-btn" id="spAtlasBtn" type="button" title="${spriteAtlas ? "Close Sliced Atlas View" : "Open Sliced Atlas (View/Export parts & Auto-Slice Sprite Sheets)"}">Sliced Atlas</button>
-    <label class="field">Sheet name <input type="text" id="spName" placeholder="e.g. My Walk Cycle"></label>
-    <label class="btn btn-accent panel-btn" style="display:block;text-align:center;cursor:pointer">Upload Sprite Frames
-      <input type="file" accept="image/*" id="spFile" hidden></label>
-    <div class="field-row">
-      <label class="field">Columns <input type="number" id="spCols" min="1" max="12" value="4"></label>
-      <label class="field">Rows <input type="number" id="spRows" min="1" max="12" value="2"></label>
-    </div>
-    <label class="field">FPS <input type="number" id="spFps" min="1" max="30" value="12"></label>
-    <button class="btn btn-panel panel-btn" id="spSliceBtn" type="button">Auto-Slice &amp; Save Sheet</button>`; },
+`; },
   sounds: () => { const isAdm = (() => { try { return !!(fb && fb.user && fb.user.email === OWNER_EMAIL); } catch { return false; } })(); return `<h4>Sounds</h4>
-    <div class="chip-row">${["All", "BGM", "SFX", "Voice"].map(f => `<button class="chip${soundFilter === f ? " active" : ""}" type="button" data-sfilter="${f}">${f}</button>`).join("")}</div>
-    ${soundFilter !== "Voice" ? allTracks().filter(t => soundFilter === "All" || t.kind === soundFilter).map(t => `
+    ${allTracks().map(t => `
     <div class="mini-card" style="margin-bottom:9px"><span class="mc-ico">${t.kind === "BGM" ? "🎵" : "🔊"}</span><span class="mc-name">${t.name}</span><span class="mc-meta">${fmt(t.dur || 0)} · ${t.mood || t.kind}</span><span class="pro-tag">${t.kind}</span>
       <button class="btn btn-panel panel-btn" data-tpreview="${t.id}" type="button">▶ Preview</button>
       <button class="btn btn-accent panel-btn" data-tadd="${t.id}" type="button">+ Add to Timeline</button>
-      ${t.user && isAdm ? `<button class="btn btn-panel panel-btn" data-tdel="${t.id}" type="button">Delete Global Cloud Sound</button>` : ""}</div>`).join("") : ""}
-    ${soundFilter === "All" || soundFilter === "Voice" ? `<h4 style="margin-top:14px">Voice</h4>
+      ${t.user && isAdm ? `<button class="btn btn-panel panel-btn" data-tdel="${t.id}" type="button">Delete Global Cloud Sound</button>` : ""}</div>`).join("")}
+    <h4 style="margin-top:14px">Voice</h4>
     <p class="panel-sub">Record your voice or upload audio — it becomes this scene's voice track and plays during playback.</p>
     <button class="btn btn-accent panel-btn" id="recordBtn" type="button">● Record Voice</button>
     <div id="recordOut"></div>
     <label class="btn btn-panel panel-btn" style="display:block;text-align:center;cursor:pointer">Upload Audio
       <input type="file" accept="audio/*" id="audioUpload" hidden></label>
-    <div id="audioOut"></div>` : ""}`; },
+    <div id="audioOut"></div>`; },
   ik: () => {
     const o = selObj();
     const pose = (o && o.pose) || { arm: 0, leg: 0, head: 0, lean: 0 };
@@ -2290,7 +2226,6 @@ const AUDIO_TRACKS = [
   { id: "sfx-birds", name: "Morning Birds", kind: "SFX", dur: 5, mood: "Peaceful" },
   { id: "sfx-thunder", name: "Thunder", kind: "SFX", dur: 4, mood: "Cinematic" }
 ];
-let soundFilter = "All";
 let userTracks = [];
 function allTracks() { return AUDIO_TRACKS.concat(userTracks); }
 function wavBlob(buffer) {
@@ -2396,7 +2331,6 @@ function wirePanel() {
   if (charSearchEl) charSearchEl.addEventListener("input", () => { const q = charSearchEl.value.trim().toLowerCase(); $$("[data-char]", panel).forEach(c => { c.style.display = !q || c.textContent.toLowerCase().includes(q) ? "" : "none"; }); });
   const charReloadEl = $("#charReloadBtn", panel);
   if (charReloadEl) charReloadEl.addEventListener("click", () => { selectTool("character"); setNote("Character list reloaded."); });
-  $$("[data-sfilter]", panel).forEach(b => b.addEventListener("click", () => { soundFilter = b.dataset.sfilter; selectTool("sounds"); }));
   $$("[data-tpreview]", panel).forEach(b => b.addEventListener("click", () => previewTrack(b.dataset.tpreview)));
   $$("[data-tadd]", panel).forEach(b => b.addEventListener("click", () => addSceneAudio(b.dataset.tadd)));
   $$("[data-tdel]", panel).forEach(b => b.addEventListener("click", async () => {
@@ -2413,54 +2347,6 @@ function wirePanel() {
     scene().bg = c.dataset.bg; scene().bgAsset = null; scene().bgVideoAsset = null; pushHistory(); drawStage();
     setNote("Background set for this scene.");
   }));
-  $$("[data-prop]", panel).forEach(c => c.addEventListener("click", () => {
-    const [emoji, name, pro] = c.dataset.prop.split("|");
-    if (pro === "1" && !isPro()) { setNote(`“${name}” is a Pro asset — members unlock the full library.`); openPro(); return; }
-    addProp(emoji, name);
-  }));
-  $$("[data-lib]", panel).forEach(c => c.addEventListener("click", async () => {
-    const [action, id] = c.dataset.lib.split("|");
-    const it = libraryItems.find(x => x.id === id);
-    if (!it) return;
-    if (it.pro && !isPro()) { setNote(`“${it.name}” is a Pro asset — members unlock the full library.`); openPro(); return; }
-    if (action === "bg") {
-      if (it.kind === "video") { scene().bgVideoAsset = it.assetId; scene().bgAsset = null; }
-      else { scene().bgAsset = it.assetId; scene().bgVideoAsset = null; }
-      pushHistory(); drawStage();
-      setNote(`“${it.name}” is now this scene's background.`);
-    } else {
-      const rec = await idbGet("assets", it.assetId);
-      if (rec && rec.blob) addImageFile(rec.blob).catch(() => {});
-      else setNote("That asset could not be loaded.");
-    }
-  }));
-  $$("[data-sprite]", panel).forEach(c => c.addEventListener("click", () => {
-    const [kind, name] = c.dataset.sprite.split("|"); addSpritePack(kind, name);
-  }));
-  wireSprite();
-  wireLibrary();
-  wireFx();
-  wireCharStudio();
-  wireIk();
-  wireMedia();
-  wireStudioTool();
-  $$("[data-upload]", panel).forEach(inp => inp.addEventListener("change", () => {
-    const f = inp.files && inp.files[0]; if (f) addImageFile(f).catch(() => setNote("That image could not be added."));
-  }));
-  $$(".chip", panel).forEach(c => c.addEventListener("click", () => {
-    if ($("#toolPanel").dataset.tool === "media") { mediaTab = +c.dataset.chip; selectTool("media"); }
-    else { $$(".chip", panel).forEach(x => x.classList.remove("active")); c.classList.add("active"); }
-  }));
-  const ms = $("#mediaSoundsBtn"); if (ms) ms.addEventListener("click", () => selectTool("sounds"));
-  const se = $("#sendEraserBtn"); if (se) se.addEventListener("click", async () => {
-    const o = selObj();
-    if (o && o.type === "image") {
-      const rec = await idbGet("assets", o.assetId);
-      if (rec && rec.blob) { openEraser(rec.blob); return; }
-    }
-    openEraser();
-    setNote("Photo Editor open — use Open to load an image, or select an image on the canvas first and use Send Image to Eraser.");
-  });
   const oe = $("#openEraserBtn"); if (oe) oe.addEventListener("click", openEraser);
   $$("[data-tutwatch]", panel).forEach(b => b.addEventListener("click", () => openTutorial(+b.dataset.tutwatch)));
   $$("[data-tutdel]", panel).forEach(b => b.addEventListener("click", () => {
